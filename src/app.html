@@ -564,6 +564,8 @@ button{cursor:pointer}
       <div class="pickchips" id="v-min"></div>
       <span class="label">Directions on a saved route</span>
       <div class="pickchips" id="v-turns"></div>
+      <span class="label">Spots coming up on a saved route</span>
+      <div class="pickchips" id="v-spots"></div>
       <p class="sub" style="margin:4px 0 12px">Want your own voice? Record it in Settings → Coach voice.</p>
       <div class="sheet-actions"><button class="btn" type="button" id="v-test">Play a test</button><button class="btn primary" type="button" data-close>Done</button></div>
     </div>
@@ -878,7 +880,7 @@ function updateUI(){if(!rec)return;const s=rec.state;
   const el=elapsed();$("#r-clock").textContent=fmtClock(el);$("#r-dist").textContent=(rec.dist/1000).toFixed(2);
   $("#r-pace").textContent=rec.dist>50?fmtPace(el/(rec.dist/1000)):"–";$("#r-climb").textContent=climb(rec.pts).gain;
   if(follow){const fs=followStats();const rp=routePos();const frac=rp?rp.frac:0;
-    $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp);turnTick(rp)}
+    $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp);if(!turnTick(rp))spotTick(rp)}
   else{$("#vs-gold").hidden=true;$("#next-turn").hidden=true;$("#r-left").textContent=rec.pins.length}
   if(s!=="running")$("#off-route").hidden=true}
 /* race the gold medal: compares your time so far with the gold holder's pace over the same distance (Strava Live Segments style) */
@@ -941,6 +943,19 @@ function turnTick(rp){const el=$("#next-turn");if(!follow||!rp||rec.state!=="run
   if(nx){const a=Math.max(0,Math.round((nx.at-rp.done)/10)*10),w=turnWords(nx.t);
     el.innerHTML=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(${Math.round(nx.t)}deg)"><path d="M12 20V5M6 11l6-6 6 6"/></svg><span>${a>15?`In <b>${a} m</b>, ${esc(w)}`:esc(cap1(w))+" now"}</span>`}
   return spoke}
+/* spots coming up (like waypoint alerts in Gaia GPS and AllTrails' points of interest): when you're walking a saved route,
+   the coach reads out each marked spot and its comment just before you reach it, e.g. "Coming up in 60 metres: Gate. Close it behind you." */
+if(SET.spotCues==null)SET.spotCues=true;
+const shortNote=n=>{n=String(n||"").trim().replace(/\s+/g," ");if(n.length<=140)return n;const s=n.slice(0,140),i=s.lastIndexOf(". ");return i>40?s.slice(0,i+1):s.replace(/\s+\S*$/,"")+"…"};
+function spotTick(rp){if(!follow||!rp||rec.state!=="running"||!SET.spotCues||!rec.joined||rec.off||!(follow.pins||[]).length)return;
+  if(rec.spotsFor!==follow){const fs=followStats(),P=follow.pts;
+    /* nearest bit of track to each spot; on a loop, a spot near the start counts at the start, not the finish */
+    rec.spots=follow.pins.map(p=>{const ds=P.map(q=>hav(q,[p.lat,p.lon])),bd=Math.min(...ds),bi=ds.findIndex(d=>d<=bd+15);return{p,at:fs.c[Math.max(0,bi)],said:false}}).sort((a,b)=>a.at-b.at);rec.spotsFor=follow}
+  let busy=false;try{busy=!!(window.speechSynthesis&&speechSynthesis.speaking)}catch(e){}
+  for(const s of rec.spots){if(s.said)continue;const ahead=s.at-rp.done;if(ahead<-15){s.said=true;continue}if(ahead>70)break;if(busy&&ahead>10)break;
+    s.said=true;const note=shortNote(s.p.note),label=String(s.p.label||"Spot");
+    coach([],(ahead>25?`Coming up in ${Math.round(ahead/10)*10} metres: ${label}.`:`${label}, right here.`)+(note?" "+note:""),null,talk);
+    toast("📍 "+label+(note?": "+note:""));break}}
 function goPressed(){const first=rec.state==="idle";if(first){rec.acc=0;rec.nextKm=(voice.km||1)*1000;rec.nextMin=(voice.min||5)*60000}
   if(voice.km||voice.min)coach(first?[rndClip("wstart")]:[rndClip("wresume")],first?(follow?"Off you go on "+follow.name+". Have a crack!":"Walk started. Have a crack!"):"Back on the move.",null,talk);rec.segStart=now();rec.newSeg=true;setState("running");
   stayAwake(true);
@@ -988,7 +1003,9 @@ function renderVoice(){const mk=(sel,opts,key)=>{const el=$(sel);el.innerHTML=op
   el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;voice[key]=+b.dataset.v;try{localStorage.setItem("walkies.voice",JSON.stringify(voice))}catch(e){}renderVoice();voiceLabel()}};
   mk("#v-km",KM_OPTS,"km");mk("#v-min",MIN_OPTS,"min");
   const tEl=$("#v-turns");tEl.innerHTML=[["1","Say the turns"],["0","Off"]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${(SET.turns?"1":"0")===v}">${l}</button>`).join("");
-  tEl.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.turns=b.dataset.v==="1";saveSet();renderVoice()}}
+  tEl.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.turns=b.dataset.v==="1";saveSet();renderVoice()};
+  const sEl=$("#v-spots");sEl.innerHTML=[["1","Read them out"],["0","Off"]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${(SET.spotCues?"1":"0")===v}">${l}</button>`).join("");
+  sEl.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.spotCues=b.dataset.v==="1";saveSet();renderVoice()}}
 $("#b-voice").addEventListener("click",()=>{renderVoice();openSheet("#sheet-voice")});
 $("#v-test").addEventListener("click",()=>{audio();coach([kmClip(1),rndClip("wcheer")],"You've just completed 1 kilometre. Time, 11 minutes 20. Pace, 11 minutes 20 per kilometre.",SET.stats?"Time, 11 minutes 20. Pace, 11 minutes 20 per kilometre.":null,talk)});
 let auVoice=null;function pickVoice(){try{const vs=speechSynthesis.getVoices();auVoice=vs.find(v=>/en-AU/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}catch(e){}}
@@ -1186,6 +1203,7 @@ function renderSettings(){const el=$("#view-settings");const ic={play:'<svg widt
     <div class="set-row"><span class="label">Voice update every distance</span>${chipRow("s-vkm",KM_OPTS,voice.km)}</div>
     <div class="set-row"><span class="label">Voice update every time</span>${chipRow("s-vmin",MIN_OPTS,voice.min)}</div>
     <div class="set-row"><span class="label">Directions when walking a saved route</span>${chipRow("s-turns",[["1","Say the turns"],["0","Off"]],SET.turns?1:0)}</div>
+    <div class="set-row"><span class="label">Read out spots coming up on a saved route</span>${chipRow("s-spots",[["1","Read them out"],["0","Off"]],SET.spotCues?1:0)}</div>
     <div class="set-row"><span class="label">Map style</span>${chipRow("s-map",[["sat","Satellite"],["map","Street map"]],tileMode)}</div>
   </section>
   <div class="foot-actions"><a class="btn" href="#">Done</a></div>`;
@@ -1196,7 +1214,7 @@ function renderSettings(){const el=$("#view-settings");const ic={play:'<svg widt
   whoPick($("#s-me"),meName(),p=>{SET.me=p.id;saveSet();try{localStorage.setItem("walkies.by",p.name)}catch(e){}toast("Hi "+firstName(p.name)+"!");renderSettings()},true);
   if($("#s-me-edit"))$("#s-me-edit").onclick=()=>openPerson(store.people.find(p=>p.id===SET.me));
   el.querySelectorAll("[data-recall]").forEach(b=>b.onclick=()=>openRecorder(todoList(b.dataset.recall)));
-  bind("#s-stats",v=>{SET.stats=v==="1";saveSet()});bind("#s-turns",v=>{SET.turns=v==="1";saveSet()});
+  bind("#s-stats",v=>{SET.stats=v==="1";saveSet()});bind("#s-turns",v=>{SET.turns=v==="1";saveSet()});bind("#s-spots",v=>{SET.spotCues=v==="1";saveSet()});
   el.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.rec.split(":");const c=CATS.find(x=>x.k===k);openRecorder([{cat:k,sug:+i,text:c.sug[+i]}])});
   el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{const c=clips.find(x=>x.id===b.dataset.play);if(c)playClip(c).catch(()=>toast("Couldn't play that clip"))});
   el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{try{await idb.del(b.dataset.del)}catch(e){}api("/rest/v1/clips?id=eq."+encodeURIComponent(b.dataset.del),{method:"DELETE"}).catch(()=>{});clips=clips.filter(x=>x.id!==b.dataset.del);renderSettings();toast("Line deleted")});
