@@ -146,6 +146,8 @@ button{cursor:pointer}
 .off-route svg{flex:none}
 .vs-gold{display:flex;align-items:center;justify-content:center;gap:8px;margin:-2px 0 10px;font-weight:600;font-size:.95rem;text-align:center}
 .vs-gold b{font-variant-numeric:tabular-nums}.vs-gold.ahead b{color:var(--go)}.vs-gold.behind b{color:var(--stop)}
+.next-turn{display:flex;align-items:center;justify-content:center;gap:10px;margin:-2px 0 10px;padding:8px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-weight:600;font-size:1rem;text-align:center}
+.next-turn svg{flex:none;color:var(--accent);transition:transform .3s}.next-turn b{font-variant-numeric:tabular-nums}
 .awake-tip{margin:10px 0 0;text-align:center;font-size:.8rem;color:var(--muted)}
 .extras{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .mark{width:100%;justify-content:center;min-width:0}
@@ -418,6 +420,7 @@ button{cursor:pointer}
       </div>
       <div class="follow-bar" id="follow-bar" hidden><i id="follow-fill"></i></div>
       <p class="vs-gold" id="vs-gold" hidden></p>
+      <p class="next-turn" id="next-turn" aria-live="polite" hidden></p>
       <div class="controls">
         <button class="big go" type="button" id="b-go"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>GO</button>
         <button class="big pause" type="button" id="b-pause" disabled><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg>PAUSE</button>
@@ -559,6 +562,8 @@ button{cursor:pointer}
       <div class="pickchips" id="v-km"></div>
       <span class="label">Every time</span>
       <div class="pickchips" id="v-min"></div>
+      <span class="label">Directions on a saved route</span>
+      <div class="pickchips" id="v-turns"></div>
       <p class="sub" style="margin:4px 0 12px">Want your own voice? Record it in Settings → Coach voice.</p>
       <div class="sheet-actions"><button class="btn" type="button" id="v-test">Play a test</button><button class="btn primary" type="button" data-close>Done</button></div>
     </div>
@@ -873,8 +878,8 @@ function updateUI(){if(!rec)return;const s=rec.state;
   const el=elapsed();$("#r-clock").textContent=fmtClock(el);$("#r-dist").textContent=(rec.dist/1000).toFixed(2);
   $("#r-pace").textContent=rec.dist>50?fmtPace(el/(rec.dist/1000)):"–";$("#r-climb").textContent=climb(rec.pts).gain;
   if(follow){const fs=followStats();const rp=routePos();const frac=rp?rp.frac:0;
-    $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp)}
-  else{$("#vs-gold").hidden=true;$("#r-left").textContent=rec.pins.length}
+    $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp);turnTick(rp)}
+  else{$("#vs-gold").hidden=true;$("#next-turn").hidden=true;$("#r-left").textContent=rec.pins.length}
   if(s!=="running")$("#off-route").hidden=true}
 /* race the gold medal: compares your time so far with the gold holder's pace over the same distance (Strava Live Segments style) */
 function goldGap(rp){if(!follow||!rp||rp.frac<.03||rec.state==="idle")return null;if(rec.goldFor!==follow){rec.gold=ladder(follow)[0]||null;rec.goldFor=follow}const g=rec.gold;if(!g)return null;
@@ -911,6 +916,31 @@ function checkRoute(rp){const box=$("#off-route");if(!rp||rec.state!=="running")
   const m=maps.rec;if(!m||!window.L)return;const me=rec.pts[rec.pts.length-1];
   if(rec.off){if(!rec.offLine)rec.offLine=L.polyline([],{color:getCss("--stop"),weight:4,dashArray:"4 8",opacity:.95}).addTo(m._over);rec.offLine.setLatLngs([[me[0],me[1]],[rp.lat,rp.lon]])}
   else if(rec.offLine){m._over.removeLayer(rec.offLine);rec.offLine=null}}
+/* turn-by-turn on a saved route (like Komoot's voice navigation and Strava's new audio directions): the bends in the route
+   are found on the phone, then the coach says "In 40 metres, turn left" as you get close, and it shows under the progress bar */
+if(SET.turns==null)SET.turns=true;
+function routeTurns(w){const P=w.pts,c=cumDist(P),D=c[c.length-1]||0,out=[];if(P.length<3||D<120)return out;
+  const lat0=rad(P[0][0]),X=p=>rad(p[1])*Math.cos(lat0)*R,Y=p=>rad(p[0])*R;let j=1;
+  const at=d=>{while(j<c.length-1&&c[j]<d)j++;const f=Math.max(0,Math.min(1,(d-c[j-1])/((c[j]-c[j-1])||1)));return[X(P[j-1])+f*(X(P[j])-X(P[j-1])),Y(P[j-1])+f*(Y(P[j])-Y(P[j-1]))]};
+  const S=10,K=3,s=[];for(let d=0;d<=D;d+=S)s.push(at(d));
+  const brg=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI,len=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]),cand=[];
+  for(let k=K;k<s.length-K;k++){const a=s[k-K],m=s[k],b=s[k+K];if(len(a,m)<15||len(m,b)<15)continue;let t=brg(m,b)-brg(a,m);t=((t+540)%360)-180;if(Math.abs(t)>=45)cand.push({k,t})}
+  let g=null;const flush=()=>{if(g){const d=g.k*S;if(d>30&&d<D-30)out.push({at:d,t:g.t});g=null}};
+  cand.forEach(x=>{if(g&&x.k-g.last<=2&&Math.sign(x.t)===Math.sign(g.t)){g.last=x.k;if(Math.abs(x.t)>Math.abs(g.t)){g.t=x.t;g.k=x.k}}else{flush();g={k:x.k,t:x.t,last:x.k}}});flush();
+  return out.filter((x,i,a)=>!i||x.at-a[i-1].at>=40)}
+function turnWords(t){const a=Math.abs(t),s=t>0?"right":"left";return a>=150?"turn around and head back":a>=110?"turn sharp "+s:a>=65?"turn "+s:"bear "+s}
+const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
+/* returns true when it spoke, so nothing else talks over it on the same tick */
+function turnTick(rp){const el=$("#next-turn");if(!follow||!rp||rec.state!=="running"||!SET.turns||!rec.joined||rec.off){el.hidden=true;return false}
+  if(rec.turnsFor!==follow){rec.turns=routeTurns(follow).map(x=>Object.assign({said:false},x));rec.turnsFor=follow}
+  let spoke=false;const busy=()=>{try{return!!(window.speechSynthesis&&speechSynthesis.speaking)}catch(e){return false}};
+  for(const x of rec.turns){const ahead=x.at-rp.done;if(x.said)continue;if(ahead<-10){x.said=true;continue}if(ahead>55)break;if(busy()&&ahead>20)break;
+    x.said=true;spoke=true;const w=turnWords(x.t);if(navigator.vibrate)try{navigator.vibrate([80,60,80])}catch(e){}
+    coach([],ahead>20?`In ${Math.round(ahead/10)*10} metres, ${w}.`:cap1(w)+" now.",null,talk);break}
+  const nx=rec.turns.find(x=>x.at-rp.done>-5&&x.at-rp.done<=150);el.hidden=!nx;
+  if(nx){const a=Math.max(0,Math.round((nx.at-rp.done)/10)*10),w=turnWords(nx.t);
+    el.innerHTML=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(${Math.round(nx.t)}deg)"><path d="M12 20V5M6 11l6-6 6 6"/></svg><span>${a>15?`In <b>${a} m</b>, ${esc(w)}`:esc(cap1(w))+" now"}</span>`}
+  return spoke}
 function goPressed(){const first=rec.state==="idle";if(first){rec.acc=0;rec.nextKm=(voice.km||1)*1000;rec.nextMin=(voice.min||5)*60000}
   if(voice.km||voice.min)coach(first?[rndClip("wstart")]:[rndClip("wresume")],first?(follow?"Off you go on "+follow.name+". Have a crack!":"Walk started. Have a crack!"):"Back on the move.",null,talk);rec.segStart=now();rec.newSeg=true;setState("running");
   stayAwake(true);
@@ -956,7 +986,9 @@ const KM_OPTS=[[0,"Off"],[0.5,"500 m"],[1,"1 km"],[2,"2 km"]],MIN_OPTS=[[0,"Off"
 function voiceLabel(){const a=[];if(voice.km)a.push(voice.km<1?"500 m":voice.km+" km");if(voice.min)a.push(voice.min+" min");$("#voice-lbl").textContent=a.length?"Voice: "+a.join(" · "):"Voice off"}
 function renderVoice(){const mk=(sel,opts,key)=>{const el=$(sel);el.innerHTML=opts.map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${voice[key]===v}">${l}</button>`).join("");
   el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;voice[key]=+b.dataset.v;try{localStorage.setItem("walkies.voice",JSON.stringify(voice))}catch(e){}renderVoice();voiceLabel()}};
-  mk("#v-km",KM_OPTS,"km");mk("#v-min",MIN_OPTS,"min")}
+  mk("#v-km",KM_OPTS,"km");mk("#v-min",MIN_OPTS,"min");
+  const tEl=$("#v-turns");tEl.innerHTML=[["1","Say the turns"],["0","Off"]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${(SET.turns?"1":"0")===v}">${l}</button>`).join("");
+  tEl.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.turns=b.dataset.v==="1";saveSet();renderVoice()}}
 $("#b-voice").addEventListener("click",()=>{renderVoice();openSheet("#sheet-voice")});
 $("#v-test").addEventListener("click",()=>{audio();coach([kmClip(1),rndClip("wcheer")],"You've just completed 1 kilometre. Time, 11 minutes 20. Pace, 11 minutes 20 per kilometre.",SET.stats?"Time, 11 minutes 20. Pace, 11 minutes 20 per kilometre.":null,talk)});
 let auVoice=null;function pickVoice(){try{const vs=speechSynthesis.getVoices();auVoice=vs.find(v=>/en-AU/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}catch(e){}}
@@ -1153,6 +1185,7 @@ function renderSettings(){const el=$("#view-settings");const ic={play:'<svg widt
     <div class="set-row"><span class="label">Running pace for time estimates</span>${chipRow("s-run",[[7.5,"Jog 7.5 km/h"],[9,"Run 9 km/h"],[11,"Fast 11 km/h"]],SET.runKmh)}</div>
     <div class="set-row"><span class="label">Voice update every distance</span>${chipRow("s-vkm",KM_OPTS,voice.km)}</div>
     <div class="set-row"><span class="label">Voice update every time</span>${chipRow("s-vmin",MIN_OPTS,voice.min)}</div>
+    <div class="set-row"><span class="label">Directions when walking a saved route</span>${chipRow("s-turns",[["1","Say the turns"],["0","Off"]],SET.turns?1:0)}</div>
     <div class="set-row"><span class="label">Map style</span>${chipRow("s-map",[["sat","Satellite"],["map","Street map"]],tileMode)}</div>
   </section>
   <div class="foot-actions"><a class="btn" href="#">Done</a></div>`;
@@ -1163,7 +1196,7 @@ function renderSettings(){const el=$("#view-settings");const ic={play:'<svg widt
   whoPick($("#s-me"),meName(),p=>{SET.me=p.id;saveSet();try{localStorage.setItem("walkies.by",p.name)}catch(e){}toast("Hi "+firstName(p.name)+"!");renderSettings()},true);
   if($("#s-me-edit"))$("#s-me-edit").onclick=()=>openPerson(store.people.find(p=>p.id===SET.me));
   el.querySelectorAll("[data-recall]").forEach(b=>b.onclick=()=>openRecorder(todoList(b.dataset.recall)));
-  bind("#s-stats",v=>{SET.stats=v==="1";saveSet()});
+  bind("#s-stats",v=>{SET.stats=v==="1";saveSet()});bind("#s-turns",v=>{SET.turns=v==="1";saveSet()});
   el.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.rec.split(":");const c=CATS.find(x=>x.k===k);openRecorder([{cat:k,sug:+i,text:c.sug[+i]}])});
   el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{const c=clips.find(x=>x.id===b.dataset.play);if(c)playClip(c).catch(()=>toast("Couldn't play that clip"))});
   el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{try{await idb.del(b.dataset.del)}catch(e){}api("/rest/v1/clips?id=eq."+encodeURIComponent(b.dataset.del),{method:"DELETE"}).catch(()=>{});clips=clips.filter(x=>x.id!==b.dataset.del);renderSettings();toast("Line deleted")});
