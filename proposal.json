@@ -1,0 +1,23 @@
+{
+ "date": "2026-11-29",
+ "status": "pending",
+ "items": [
+  {
+   "n": 1,
+   "title": "Spoken turn directions on saved routes",
+   "what": "When you walk a saved route, the coach says 'In 50 metres, turn left' before each bend and the next turn shows with an arrow under the progress bar, so visitors don't need to know the farm.",
+   "where": "Pick a walk, tap 'Walk this route' and GO; switch it on or off under Voice on the recording screen or in Settings > Walks",
+   "inspiredBy": "Komoot voice navigation and Strava's new audio directions",
+   "commit": "c17dd34f8d5f260c194d761c849e5b6fbccf512c"
+  },
+  {
+   "n": 2,
+   "title": "Read out spots coming up",
+   "what": "On a saved route, the coach reads each marked spot and its comment just before you reach it, like 'Coming up in 60 metres: Gate. Close it behind you.'",
+   "where": "Walk this route on any walk with spots; switch it on or off under Voice on the recording screen or in Settings > Walks",
+   "inspiredBy": "Gaia GPS waypoint alerts and AllTrails points of interest",
+   "commit": "7e7a7e3e77d83c3573e085fffe40cd09cc804fe0"
+  }
+ ],
+ "handledReplies": []
+}
