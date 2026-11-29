@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 Nov 2026
+- Spoken turn directions on saved routes: the coach says "In 50 metres, turn left" before each bend, with the next turn shown as an arrow under the progress bar (inspired by Komoot voice navigation and Strava's audio directions).
+- Read out spots coming up: on a saved route the coach reads each marked spot and its comment just before you reach it (inspired by Gaia GPS waypoint alerts and AllTrails points of interest).
+
 ## 22 Nov 2026
 - Tell someone where I'm going: one tap sends a ready-made text with the walk, rough return time and a map link to where you are (inspired by AllTrails Lifeline / Live Share and Strava Beacon).
 - Daylight check: each walk shows today's sunset and the latest time to head off, plus a coach heads-up when about 30 minutes of light are left (inspired by AllTrails and Gaia GPS sunset/daylight info).
