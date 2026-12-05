@@ -364,6 +364,7 @@ button{cursor:pointer}
       <div class="brand-title"><h1>Have a Crack</h1><p>Walks, runs, boxing and meditation</p></div>
       <a class="back gear" href="#settings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></a>
     </header>
+    <div id="resume-slot"></div>
     <div id="shared-slot"></div>
     <div class="start-grid">
       <button class="hero-go" id="btn-new" type="button">
@@ -851,7 +852,8 @@ function openRecord(){if(!rec||rec.state==="idle"||rec.state==="stopped")rec=new
   $("#follow-bar").hidden=!follow;$("#r-left-l").textContent=follow?"min to go":"spots";
   const m=makeMap($("#rec-map"),"rec");
   if(m){m._over.clearLayers();rec.offLine=null;setTimeout(()=>m.invalidateSize(),60);if(follow){drawRoute(m,follow,stats(follow),{faint:true})}else m.setView([-37.15,145.34],15);
-    trackLine=L.polyline([],{color:getCss("--route"),weight:6,lineJoin:"round"}).addTo(m._over);meMarker=null;redrawTrack()}
+    trackLine=L.polyline([],{color:getCss("--route"),weight:6,lineJoin:"round"}).addTo(m._over);meMarker=null;redrawTrack();
+    rec.pins.forEach(pin=>L.circleMarker([pin.lat,pin.lon],{radius:7,color:"#fff",weight:2.5,fillColor:getCss("--pin"),fillOpacity:1}).addTo(m._over).bindTooltip(esc(pin.label),{permanent:true,direction:"top",offset:[0,-6],className:"spot-tip"}).bindPopup(pinPopup(pin)))}
   else{$("#rec-map").innerHTML=""}
   setRecView(recView);voiceLabel();startGPS();updateUI()}
 function startGPS(){const note=$("#gps-note");
@@ -961,7 +963,7 @@ function goPressed(){const first=rec.state==="idle";if(first){rec.acc=0;rec.next
   stayAwake(true);
   if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}
   if(!tick)tick=setInterval(onTick,250);if(lastFix&&!rec.demo)addPoint(lastFix[0],lastFix[1],lastFix[2],null)}
-function pausePressed(){rec.acc=elapsed();setState("paused");if(voice.km||voice.min)coach([rndClip("wpause")],"Paused.",null,talk);if(navigator.vibrate)try{navigator.vibrate([30,60,30])}catch(e){}}
+function pausePressed(){rec.acc=elapsed();setState("paused");saveResume();if(voice.km||voice.min)coach([rndClip("wpause")],"Paused.",null,talk);if(navigator.vibrate)try{navigator.vibrate([30,60,30])}catch(e){}}
 function stopPressed(){if(rec.state==="running")rec.acc=elapsed();setState("stopped");
   stayAwake(false);
   if((voice.km||voice.min)&&rec.pts.length>1)coach([rndClip("wdone")],`Finished. ${spokenKm(rec.dist)} in ${spokenTime(rec.acc)}. Great walk.`,SET.stats?`${spokenKm(rec.dist)} in ${spokenTime(rec.acc)}.`:null,talk);
@@ -974,7 +976,7 @@ function stopPressed(){if(rec.state==="running")rec.acc=elapsed();setState("stop
   pickChips("#save-tags",TERRAIN,follow?follow.tags:[]);pickChips("#save-good",GOOD,follow?follow.good:[]);discardArmed=false;$("#save-discard").textContent="Discard";
   openSheet("#sheet-save");setTimeout(()=>$("#save-name").focus(),50)}
 $("#b-go").addEventListener("click",goPressed);$("#b-pause").addEventListener("click",pausePressed);$("#b-stop").addEventListener("click",stopPressed);
-function onTick(){if(!rec)return;if(rec.demo&&rec.state==="running")demoStep();checkVoice();checkDaylight();updateUI()}
+function onTick(){if(!rec)return;if(rec.demo&&rec.state==="running")demoStep();checkVoice();checkDaylight();updateUI();if(rec&&(!rec.savedAt||Date.now()-rec.savedAt>5000)){rec.savedAt=Date.now();saveResume()}}
 function pickChips(sel,opts,on){const el=$(sel);el.innerHTML=opts.map(o=>`<button type="button" class="chip" aria-pressed="${(on||[]).includes(o)}">${esc(o)}</button>`).join("");
   el.onclick=e=>{const b=e.target.closest(".chip");if(b)b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed")!=="true"))}}
 const picked=sel=>[...document.querySelectorAll(sel+" .chip[aria-pressed=true]")].map(b=>b.textContent);
@@ -992,7 +994,7 @@ $("#save-form").addEventListener("submit",e=>{e.preventDefault();const name=$("#
   const by=$("#save-by").value.trim();if(!by){$("#save-by").focus();toast("Add who did the walk");return}try{localStorage.setItem("walkies.by",by)}catch(e){}
   const w={id:uid(name),name,by,desc:$("#save-desc").value.trim(),tags:picked("#save-tags"),good:picked("#save-good"),pts,pins:rec.pins.slice(),dur:rec.acc,created:Date.now()};
   store.walks.push(w);save();$("#sheet-save").hidden=true;endRecording();toast("Saved “"+name+"”");follow=null;go("walk-"+w.id)});
-function endRecording(){if(watchId!=null)try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null;clearInterval(tick);tick=null;rec=null;lastFix=null}
+function endRecording(){clearResume();if(watchId!=null)try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null;clearInterval(tick);tick=null;rec=null;lastFix=null}
 $("#rec-close").addEventListener("click",()=>{if(rec&&(rec.state==="running"||rec.state==="paused")){toast("Tap STOP to finish or save this walk first");return}endRecording();go(follow?"walk-"+follow.id:"")});
 
 /* voice updates */
@@ -1261,7 +1263,7 @@ function startPhase(ph,base,quiet){bt.phase=ph;bt.warned=false;bt.mid=false;bt.l
 function nextPhase(q){const b=bt.endsAt;if(bt.phase==="prep")return startPhase("work",b,q);
   if(bt.phase==="work"){if(bt.round>=box.rounds){finishBox();return}if(box.rest>0)return startPhase("rest",b,q);bt.round++;return startPhase("work",b,q)}
   if(bt.phase==="rest"){bt.round++;return startPhase("work",b,q)}}
-function finishBox(){bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+function finishBox(){clearResume();bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
 /* punch combo call-outs (like Precision Boxing Coach and Boxing Combo Timer): the coach calls a combo every few seconds
    while the round is on, and it shows big on screen. Kept quiet for the bell, the halfway call and the last 10 seconds. */
 const PUNCH={1:"Jab",2:"Cross",3:"Hook",4:"Rear hook",5:"Uppercut",6:"Rear uppercut",s:"Slip",r:"Roll",d:"Duck"};
@@ -1288,7 +1290,7 @@ function boxTick(){if(bt.state!=="running")return;
   if(bt.phase==="work"&&!bt.warned&&rem<=10000&&box.round>15){bt.warned=true;clapper();setTimeout(()=>coach([rndClip("ten")],pick(["Ten seconds! Finish strong!","Ten seconds! Let your hands go!","Ten seconds! Big finish, you've got this!"])),700)}
   if(bt.phase==="work"&&!bt.mid&&box.round>=60&&rem<=box.round*500&&rem>12000){bt.mid=true;bt.nextCombo=pnow()+3500;coach([rndClip("half")],pick(["Halfway there. Hands up, keep moving!","Looking good. Work that jab!","Stay light on your feet. You're doing great!","Keep breathing, keep punching. Good work!"]))}
   if(sec!==bt.lastSec){bt.lastSec=sec;if((bt.phase==="rest"||bt.phase==="prep")&&sec<=3)beep()}
-  comboTick(rem);paintBox()}
+  comboTick(rem);if(!bt.savedAt||pnow()-bt.savedAt>3000){bt.savedAt=pnow();saveResume()}paintBox()}
 function paintBox(){const v=$("#view-box"),idle=bt.state==="idle";$("#box-setup").hidden=!idle;$("#box-run").hidden=idle;
   let ph=idle?"idle":bt.phase;const rem=bt.state==="paused"?bt.remaining:bt.endsAt-pnow();if(ph==="work"&&rem<=10000&&bt.state!=="done")ph="warn";v.dataset.phase=ph;
   $("#b-phase").textContent=bt.state==="done"?"Done!":bt.phase==="prep"?"Get ready":bt.phase==="rest"?"Rest":ph==="warn"?"10 seconds!":"Fight";
@@ -1304,8 +1306,8 @@ $("#x-go").addEventListener("click",()=>{audio();
   else{bt={state:"running",phase:"prep",round:1,endsAt:0,remaining:0,warned:false,lastSec:-1};if(box.prep>0)startPhase("prep");else startPhase("work")}
   stayAwake(true);lockScreenInfo();
   if(!bTick)bTick=setInterval(boxTick,100);paintBox()});
-$("#x-pause").addEventListener("click",()=>{bt.remaining=bt.endsAt-pnow();bt.state="paused";coach([rndClip("pause")],pick(["Take a moment. We go again when you're ready.","Paused. Catch your breath."]));paintBox()});
-$("#x-stop").addEventListener("click",()=>{clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
+$("#x-pause").addEventListener("click",()=>{bt.remaining=bt.endsAt-pnow();bt.state="paused";saveResume();coach([rndClip("pause")],pick(["Take a moment. We go again when you're ready.","Paused. Catch your breath."]));paintBox()});
+$("#x-stop").addEventListener("click",()=>{clearResume();clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
 $("#box-close").addEventListener("click",()=>{if(bt.state==="running"||bt.state==="paused"){toast("Tap STOP to end the workout first");return}bt={state:"idle",phase:"prep",round:1};go("")});
 $("#box-test").addEventListener("click",()=>{audio();bell(1);setTimeout(()=>coach([roundClip(1),rndClip("start")],"Round 1! Come on, have a crack!"),650)});
 function openBox(){renderBox();renderCombos();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
@@ -1502,11 +1504,36 @@ async function route(){const h=decodeURIComponent(location.hash.slice(1));
   if(h==="meditate"){show("medhome");renderMedHome();return}
   if(h==="settings"){show("settings");renderSettings();return}
   if(h.startsWith("walk-")){const w=byId(h.slice(5));if(w){show("detail");renderDetail(w,false);return}}
-  show("home");renderList()}
+  show("home");renderList();offerResume()}
 function show(v){$("#view-medhome").hidden=v!=="medhome";$("#view-settings").hidden=v!=="settings";$("#view-box").hidden=v!=="box";$("#view-home").hidden=v!=="home";$("#view-detail").hidden=v!=="detail";$("#view-record").hidden=v!=="record";if(v!=="record")window.scrollTo(0,0)}
 window.addEventListener("hashchange",route);
 let errShown=0;window.addEventListener("error",()=>{if(Date.now()-errShown>8000){errShown=Date.now();toast("Something didn't load properly. Close the app and open it again.")}});
 
+/* ---------- carry on after the app closes (like Strava's recording recovery, and boxing timers that pick up where you left off) ----------
+   While a walk or a boxing workout is on, it's saved on this phone every few seconds. If the phone closes the page or it reloads,
+   the home screen offers to carry on, paused at the point it stopped. Time while the app was closed isn't counted. */
+const RESUME_KEY="hac.resume";
+function saveResume(){try{
+  if(rec&&!rec.demo&&(rec.state==="running"||rec.state==="paused")&&rec.pts.length){
+    const o={kind:"walk",at:Date.now(),followId:follow&&byId(follow.id)===follow?follow.id:null,acc:elapsed(),dist:rec.dist,pts:rec.pts,pins:rec.pins,nextKm:rec.nextKm,nextMin:rec.nextMin};
+    try{localStorage.setItem(RESUME_KEY,JSON.stringify(o))}catch(e){/* phone storage full: keep the track, drop spot photos */o.pins=o.pins.map(p=>{const q=Object.assign({},p);delete q.photo;return q});localStorage.setItem(RESUME_KEY,JSON.stringify(o))}}
+  else if(bt.state==="running"||bt.state==="paused")localStorage.setItem(RESUME_KEY,JSON.stringify({kind:"box",at:Date.now(),box,bt:{phase:bt.phase,round:bt.round,remaining:bt.state==="paused"?bt.remaining:bt.endsAt-pnow()}}))
+}catch(e){}}
+function clearResume(){try{localStorage.removeItem(RESUME_KEY)}catch(e){}}
+function readResume(){try{const o=JSON.parse(localStorage.getItem(RESUME_KEY)||"null");if(o&&(o.kind==="walk"||o.kind==="box")&&Date.now()-o.at<12*3600e3)return o;if(o)clearResume()}catch(e){}return null}
+function offerResume(){const el=$("#resume-slot");if(!el)return;const busy=(rec&&(rec.state==="running"||rec.state==="paused"))||bt.state==="running"||bt.state==="paused";const o=busy?null:readResume();
+  if(!o){el.innerHTML="";return}const ago=fmtMin(Math.max(1,(Date.now()-o.at)/60000));let txt;
+  if(o.kind==="walk"){const w=o.followId?byId(o.followId):null;txt=`<strong>Your walk${w?" on "+esc(w.name):""} stopped</strong> ${ago} ago at <b class="num">${(o.dist/1000).toFixed(2)} km</b>, <b class="num">${fmtClock(o.acc)}</b>.`}
+  else txt=`<strong>Your boxing workout stopped</strong> ${ago} ago in round ${o.bt.round} of ${o.box.rounds}.`;
+  el.innerHTML=`<div class="shared-banner" role="status"><span>${txt} Carry on where you left off?</span><span style="display:flex;gap:8px"><button class="btn primary small" type="button" id="rs-go">Carry on</button><button class="btn small" type="button" id="rs-no">Discard</button></span></div>`;
+  $("#rs-no").onclick=()=>{clearResume();el.innerHTML="";toast(o.kind==="walk"?"Unfinished walk discarded":"Unfinished workout discarded")};
+  $("#rs-go").onclick=()=>{el.innerHTML="";if(o.kind==="walk"){follow=o.followId?byId(o.followId)||null:null;rec=newRec();
+      Object.assign(rec,{state:"paused",acc:o.acc,dist:o.dist,pts:o.pts||[],pins:o.pins||[],nextKm:o.nextKm,nextMin:o.nextMin,newSeg:true});go("record");toast("Walk restored. Tap RESUME to carry on.")}
+    else{Object.assign(box,o.box);bt={state:"paused",phase:o.bt.phase,round:o.bt.round,endsAt:0,remaining:Math.max(1000,o.bt.remaining),warned:false,mid:false,lastSec:-1};go("boxing");toast("Workout restored. Tap RESUME to carry on.")}}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveResume()});
+window.addEventListener("pagehide",saveResume);
+/* reopened on the recorder or timer after the page was closed: start at home, where the carry-on offer is */
+if(readResume()&&/^#(record|boxing)$/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);
 load();if(store.initialised)delete store.initialised;ensurePeople();dropSamples();saveQuiet();
 document.querySelectorAll(".map-toggle").forEach(b=>b.textContent=tileMode==="sat"?"Map view":"Satellite");
 route();
