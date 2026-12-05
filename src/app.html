@@ -100,6 +100,7 @@ button{cursor:pointer}
 .sync-status{margin:-28px 0 40px;font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:6px}
 .sync-status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .sync-status.ok::before{background:var(--go)}.sync-status.off::before{background:var(--pause)}
+.walk-board>p{margin:0 0 10px}.walk-board li.me{border:2px solid var(--go)}
 .etiquette{margin:6px 0 0;padding:14px 16px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line);font-size:.9rem;color:var(--muted)}
 .etiquette strong{color:var(--ink)}
 
@@ -386,6 +387,7 @@ button{cursor:pointer}
       </div>
     </div>
     <div class="list" id="list"></div>
+    <section class="set-sec walk-board" id="walk-board" hidden></section>
     <p class="etiquette"><strong>On the farm:</strong> leave every gate as you find it, give stock a wide berth, keep dogs on a lead near sheep and cattle, and tell someone at the house which walk you're doing.</p>
     <div class="foot-actions">
       <button class="btn" type="button" id="btn-share-all"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>Share all walks</button>
@@ -759,13 +761,25 @@ function getCss(v){return getComputedStyle(document.documentElement).getProperty
 /* ---------- home ---------- */
 let filter="all";
 document.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderList()}));
-function renderList(){const list=$("#list");const ws=store.walks.map(w=>({w,st:stats(w)})).filter(({st})=>{const k=st.dist/1000;return filter==="all"||(filter==="short"&&k<3)||(filter==="mid"&&k>=3&&k<7)||(filter==="long"&&k>=7)}).sort((a,b)=>a.st.dist-b.st.dist);
+function renderList(){renderWalkBoard();const list=$("#list");const ws=store.walks.map(w=>({w,st:stats(w)})).filter(({st})=>{const k=st.dist/1000;return filter==="all"||(filter==="short"&&k<3)||(filter==="mid"&&k>=3&&k<7)||(filter==="long"&&k>=7)}).sort((a,b)=>a.st.dist-b.st.dist);
   $("#btn-clear-samples").hidden=!store.walks.some(w=>w.sample);
   if(!store.walks.length){list.innerHTML=`<div class="empty"><strong>No walks yet.</strong><br>Tap “Record a new walk”, or import a GPX file from Strava, Apple Watch or Garmin.</div>`;return}
   if(!ws.length){list.innerHTML=`<div class="empty">No walks in this length range yet.</div>`;return}
   list.innerHTML=ws.map(({w,st})=>`<button class="card" type="button" data-id="${esc(w.id)}"><div class="thumb">${thumbSVG(w)}</div><div class="card-body"><h3>${esc(w.name)}</h3>${w.by?`<div class="by">Mapped by ${esc(w.by)}</div>`:""}
     <div class="meta"><span><b class="num">${fmtKm(st.dist)}</b> km</span><span>Walk <b class="num">${fmtMin(st.walkMin)}</b></span><span>Run <b class="num">${fmtMin(st.runMin)}</b></span>${st.hasEle?`<span><b class="num">${st.gain}</b> m climb</span>`:""}</div>
     <div class="tags"><span class="tag diff ${st.diff}">${DIFF[st.diff]}</span>${st.loop?'<span class="tag">Loop</span>':""}${(w.good||[]).slice(0,2).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${w.sample?'<span class="tag sample">Sample</span>':""}</div></div>${(lb=>lb.length?`<span class="champ" data-ladder="${esc(w.id)}" role="button" tabindex="0" aria-label="Gold medal: ${esc(lb[0].by)}, ${fmtClock(lb[0].ms)}. See the ladder"><span class="champ-pic">${avatar(lb[0].by,72)}<span class="champ-medal">${medalSvg(1,28)}</span></span><span class="champ-name">${esc(firstName(lb[0].by))}</span><span class="champ-time">${fmtClock(lb[0].ms)}</span></span>`:`<span class="champ empty" data-ladder="${esc(w.id)}" role="button" tabindex="0">${medalSvg(1,30)}Gold is up for grabs</span>`)(ladder(w))}</button>`).join("")}
+/* who's been out walking (like Strava's weekly streaks and best efforts): kilometres this month and a weekly streak for each person,
+   worked out from walks they recorded and full-route times on the ladder. Nothing new is stored. */
+function walkLog(){const out=[];store.walks.forEach(w=>{if(w.sample||!w.pts||w.pts.length<2)return;const km=stats(w).dist/1000;
+  if(w.by&&w.dur)out.push({by:w.by.trim(),at:w.created||0,km});(w.results||[]).forEach(r=>{if(r.by&&r.ms>0&&r.at)out.push({by:String(r.by).trim(),at:r.at,km})})});return out}
+const weekOf=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+function renderWalkBoard(){const el=$("#walk-board");if(!el)return;const log=walkLog(),nowD=new Date(),m0=new Date(nowD.getFullYear(),nowD.getMonth(),1).getTime(),me=meName();
+  const ppl=new Map();log.forEach(e=>{const k=e.by.toLowerCase();if(!ppl.has(k))ppl.set(k,{n:e.by,es:[]});ppl.get(k).es.push(e)});
+  const rows=[...ppl.values()].map(p=>{const wk=new Set(p.es.map(e=>weekOf(e.at)));let w=weekOf(Date.now());if(!wk.has(w))w=weekOf(w-3*864e5);let streak=0;while(wk.has(w)){streak++;w=weekOf(w-3*864e5)}
+    const mon=p.es.filter(e=>e.at>=m0);return{n:p.n,streak,km:mon.reduce((a,e)=>a+e.km,0),walks:mon.length,total:p.es.reduce((a,e)=>a+e.km,0)}}).filter(r=>r.walks||r.streak).sort((a,b)=>b.km-a.km||b.streak-a.streak).slice(0,12);
+  el.hidden=!rows.length;if(!rows.length){el.innerHTML="";return}
+  el.innerHTML=`<h2>Who's been out walking</h2><p style="color:var(--muted)">Kilometres in ${nowD.toLocaleDateString("en-AU",{month:"long"})}, from walks people recorded and full-route times on the ladder. Walk at least once a week to keep your streak going.</p>
+  <ol class="mm-board">${rows.map(r=>`<li class="${me&&r.n.toLowerCase()===me.toLowerCase()?"me":""}">${avatar(r.n,44)}<span style="min-width:0"><strong>${esc(r.n)}</strong><small>${r.total.toFixed(r.total<10?1:0)} km all up</small></span><span class="mm-n mm-streak"><b>${r.streak}</b><span>week streak</span></span><span class="mm-n"><b>${r.km.toFixed(r.km<10?1:0)}</b><span>km this month</span></span></li>`).join("")}</ol>`}
 $("#list").addEventListener("click",e=>{const m=e.target.closest("[data-ladder]");if(m){e.stopPropagation();openLadder(byId(m.dataset.ladder));return}const c=e.target.closest(".card");if(c)go("walk-"+c.dataset.id)});
 $("#list").addEventListener("keydown",e=>{const m=e.target.closest("[data-ladder]");if(m&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();openLadder(byId(m.dataset.ladder))}});
 $("#btn-new").addEventListener("click",()=>{follow=null;go("record")});
