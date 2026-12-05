@@ -175,6 +175,8 @@ button{cursor:pointer}
 .pips i.done{background:currentColor;opacity:.9}.pips i.now{opacity:1;transform:scale(1.25)}
 .box-next{color:inherit;opacity:.8;font-size:.95rem;min-height:1.4em}
 .combo-set{margin:14px 0 0;text-align:center}.combo-set .pickchips{justify-content:center;margin:6px 0 0}.combo-set small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
+.plan-set{margin:14px 0 0;text-align:center}.plan-set .pickchips{justify-content:center;margin:6px 0 0}.plan-set textarea{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2);min-height:96px;resize:vertical}.plan-set small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
+.box-focus{font-family:var(--f-display);font-weight:800;font-size:clamp(1.1rem,5vw,1.5rem);line-height:1.15;max-width:22ch;text-wrap:balance}.box-focus small{display:block;font-family:var(--f-body);font-size:.78rem;font-weight:700;opacity:.85;letter-spacing:.08em;text-transform:uppercase}
 .box-combo{font-family:var(--f-display);font-weight:800;font-size:clamp(1.5rem,7vw,2.4rem);line-height:1.1;min-height:1.1em;text-wrap:balance}.box-combo small{display:block;font-family:var(--f-body);font-size:.9rem;font-weight:700;opacity:.85;letter-spacing:.08em}
 #view-box[data-phase="work"]{background:var(--go);color:#fff}
 #view-box[data-phase="rest"]{background:var(--pause);color:#2a1d00}
@@ -476,6 +478,7 @@ button{cursor:pointer}
         </div>
         <p class="box-total">Total workout <b id="v-total" class="num">23:00</b></p>
         <div class="combo-set"><span class="label">Call out punch combos during rounds</span><div class="pickchips" id="combo-pick" role="group" aria-label="Punch combos"></div><small>1 jab · 2 cross · 3 lead hook · 4 rear hook · 5 lead uppercut · 6 rear uppercut</small></div>
+        <div class="plan-set"><span class="label">Round plan: a focus for each round</span><div class="pickchips" id="plan-pick" role="group" aria-label="Round plan"></div><div id="plan-own" hidden><textarea id="plan-text" maxlength="600" aria-label="Your round plan, one focus per line" placeholder="One per line, round 1 first. e.g.&#10;Jab only&#10;Body shots&#10;Everything you've got"></textarea></div><small id="plan-preview"></small></div>
         <p style="text-align:center;margin:10px 0 0"><button class="btn small" type="button" id="box-test">Hear the coach</button> <a class="btn small" href="#settings">Record coach voice</a></p>
       </div>
       <div class="box-run" id="box-run" hidden>
@@ -483,6 +486,7 @@ button{cursor:pointer}
         <div class="box-clock num" id="b-clock">0:10</div>
         <div class="box-round num" id="b-round">Round 1 of 6</div>
         <div class="pips" id="b-pips"></div>
+        <div class="box-focus" id="b-focus" hidden></div>
         <div class="box-combo" id="b-combo" aria-live="polite" hidden></div>
         <div class="box-next" id="b-next"></div>
       </div>
@@ -1245,7 +1249,7 @@ const mmss=s=>Math.floor(s/60)+":"+String(Math.max(0,s)%60).padStart(2,"0");
 function renderBox(){$("#v-round").textContent=mmss(box.round);$("#v-rest").textContent=box.rest?mmss(box.rest):"None";$("#v-rounds").textContent=box.rounds;$("#v-prep").textContent=box.prep?mmss(box.prep):"None";
   $("#v-total").textContent=mmss(box.prep+box.round*box.rounds+box.rest*(box.rounds-1));
   document.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.p===[box.round,box.rest,box.rounds].join(","))));
-  try{localStorage.setItem("hac.box",JSON.stringify(box))}catch(e){}}
+  try{localStorage.setItem("hac.box",JSON.stringify(box))}catch(e){}if(typeof renderPlan==="function"&&$("#plan-pick").childElementCount)renderPlan()}
 document.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.s;box[k]=Math.min(LIM[k][1],Math.max(LIM[k][0],box[k]+ +b.dataset.d));renderBox()}));
 document.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>{const[r,re,n]=b.dataset.p.split(",").map(Number);Object.assign(box,{round:r,rest:re,rounds:n});renderBox()}));
 let ac=null;function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){ac=null}return ac}
@@ -1255,8 +1259,8 @@ function clapper(){for(let k=0;k<6;k++)tone(1800,k*.13,.06,.5,"square")}
 function beep(){tone(1000,0,.15,.4,"square")}
 let bt={state:"idle",phase:"prep",round:1,endsAt:0,remaining:0,warned:false,lastSec:-1},bTick=null,bWake=null;
 const pnow=()=>Date.now();
-function startPhase(ph,base,quiet){bt.phase=ph;bt.warned=false;bt.mid=false;bt.lastSec=-1;bt.nextCombo=(base||pnow())+5000;const dur=ph==="prep"?box.prep:ph==="work"?box.round:box.rest;bt.endsAt=(base||pnow())+dur*1000;lockScreenInfo();
-  if(quiet){}else if(ph==="work"){bell(1);setTimeout(()=>{const last=bt.round===box.rounds&&box.rounds>1;coach([roundClip(bt.round),last?(rndClip("last")||rndClip("start")):rndClip("start")],last?`Last round! This is what you trained for. Come on, have a crack!`:`Round ${bt.round}! Come on, have a crack!`)},650)}
+function startPhase(ph,base,quiet){bt.phase=ph;bt.warned=false;bt.mid=false;bt.lastSec=-1;bt.nextCombo=(base||pnow())+(ph==="work"&&focusFor(bt.round)?8000:5000);const dur=ph==="prep"?box.prep:ph==="work"?box.round:box.rest;bt.endsAt=(base||pnow())+dur*1000;lockScreenInfo();
+  if(quiet){}else if(ph==="work"){bell(1);setTimeout(()=>{const last=bt.round===box.rounds&&box.rounds>1;const f=focusFor(bt.round),fs=f?` This round: ${f.replace(/[.!]*$/,".")}`:"";coach([roundClip(bt.round),last?(rndClip("last")||rndClip("start")):rndClip("start")],(last?`Last round! This is what you trained for. Come on, have a crack!`:`Round ${bt.round}! Come on, have a crack!`)+fs,fs?fs.trim():null)},650)}
   else if(ph==="rest"){bell(2);setTimeout(()=>coach([rndClip("rest")],pick(["Great round. Breathe deep and recover.","Good work. Shake out the arms and slow your breathing.","That's the way. Drink some water and reset."])+` ${box.rounds-bt.round} ${box.rounds-bt.round===1?"round":"rounds"} to go!`),900)}
   else if(ph==="prep"){coach([rndClip("prep")],"Gloves on. Let's get to work!")}
   paintBox()}
@@ -1264,6 +1268,19 @@ function nextPhase(q){const b=bt.endsAt;if(bt.phase==="prep")return startPhase("
   if(bt.phase==="work"){if(bt.round>=box.rounds){finishBox();return}if(box.rest>0)return startPhase("rest",b,q);bt.round++;return startPhase("work",b,q)}
   if(bt.phase==="rest"){bt.round++;return startPhase("work",b,q)}}
 function finishBox(){clearResume();bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+/* round plan (like the round plans in Boxing Timer: Round Trainer and a coach's notes on the pads): a focus for each round,
+   said after "Come on, have a crack!" and shown big under the clock. Pick a ready-made plan or write your own, one line per round. */
+const PLANS={technique:{t:"Technique",list:["Jab only. Make it snappy","One-two, hands straight back to your chin","Footwork. In and out, circle left and right","Double jab, then the cross","Hook off the jab","Mix it up. Everything you've learned"]},
+  power:{t:"Power",list:["Sit down on the cross","Big hooks. Turn the hips","Body shots. Bend the knees and dig in","Uppercuts in close","Power one-twos, reset after each","Everything at full power"]},
+  defence:{t:"Defence",list:["Hands up. Slip the jab","Roll under the hook and come back","Block and counter","Pull back, then fire the cross","Angles. Move after every combo","Defence first, then let your hands go"]}};
+if(!SET.plan)SET.plan="off";if(SET.planText==null)SET.planText="";
+function planList(){if(SET.plan==="own")return SET.planText.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,30);return PLANS[SET.plan]?PLANS[SET.plan].list:[]}
+function focusFor(n){const l=planList();return l.length&&n>0?l[(n-1)%l.length]:""}
+function renderPlan(){const el=$("#plan-pick");el.innerHTML=[["off","Off"],...Object.entries(PLANS).map(([k,v])=>[k,v.t]),["own","My own"]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${SET.plan===v}">${l}</button>`).join("");
+  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.plan=b.dataset.v;saveSet();renderPlan();if(SET.plan==="own"&&!SET.planText)setTimeout(()=>$("#plan-text").focus(),50)};
+  $("#plan-own").hidden=SET.plan!=="own";if($("#plan-text").value!==SET.planText&&document.activeElement!==$("#plan-text"))$("#plan-text").value=SET.planText;
+  const l=planList();$("#plan-preview").textContent=SET.plan==="off"?"Give each round one thing to work on.":l.length?l.slice(0,Math.min(box.rounds,l.length)).map((x,i)=>`${i+1}. ${x}`).join(" · ")+(box.rounds>l.length?" · then it starts again":""):"Write one focus per line."}
+$("#plan-text").addEventListener("input",e=>{SET.planText=e.target.value.slice(0,600);saveSet();const l=planList();$("#plan-preview").textContent=l.length?l.slice(0,Math.min(box.rounds,l.length)).map((x,i)=>`${i+1}. ${x}`).join(" · "):"Write one focus per line."});
 /* punch combo call-outs (like Precision Boxing Coach and Boxing Combo Timer): the coach calls a combo every few seconds
    while the round is on, and it shows big on screen. Kept quiet for the bell, the halfway call and the last 10 seconds. */
 const PUNCH={1:"Jab",2:"Cross",3:"Hook",4:"Rear hook",5:"Uppercut",6:"Rear uppercut",s:"Slip",r:"Roll",d:"Duck"};
@@ -1297,6 +1314,8 @@ function paintBox(){const v=$("#view-box"),idle=bt.state==="idle";$("#box-setup"
   $("#b-clock").textContent=bt.state==="done"?mmss(box.round*box.rounds):mmss(Math.ceil(Math.max(0,rem)/1000));
   $("#b-round").textContent=bt.state==="done"?`${box.rounds} rounds complete`:`Round ${bt.round} of ${box.rounds}`;
   $("#b-pips").innerHTML=Array.from({length:box.rounds},(_,k)=>`<i class="${k+1<bt.round||bt.state==="done"?"done":k+1===bt.round&&bt.phase==="work"?"now":""}"></i>`).join("");
+  const fNow=bt.state==="done"?"":bt.phase==="work"?focusFor(bt.round):focusFor(bt.phase==="prep"?1:bt.round+1),fEl=$("#b-focus");fEl.hidden=!fNow;
+  if(fNow)fEl.innerHTML=`<small>${bt.phase==="work"?"This round":"Next round"}</small>${esc(fNow)}`;
   $("#b-next").textContent=bt.state==="done"?"":bt.phase==="rest"||bt.phase==="prep"?`Next: round ${bt.phase==="prep"?1:bt.round+1}, ${mmss(box.round)}`:bt.round<box.rounds?`Then ${box.rest?mmss(box.rest)+" rest":"straight into the next round"}`:"Final round";
   const st=$("#box-status");st.className="status";st.textContent=bt.state==="running"?"Live":bt.state==="paused"?"Paused":bt.state==="done"?"Finished":"Ready";
   $("#x-go").disabled=bt.state==="running";$("#x-go").querySelector("span").textContent=bt.state==="paused"?"RESUME":bt.state==="done"?"AGAIN":"GO";
@@ -1310,7 +1329,7 @@ $("#x-pause").addEventListener("click",()=>{bt.remaining=bt.endsAt-pnow();bt.sta
 $("#x-stop").addEventListener("click",()=>{clearResume();clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
 $("#box-close").addEventListener("click",()=>{if(bt.state==="running"||bt.state==="paused"){toast("Tap STOP to end the workout first");return}bt={state:"idle",phase:"prep",round:1};go("")});
 $("#box-test").addEventListener("click",()=>{audio();bell(1);setTimeout(()=>coach([roundClip(1),rndClip("start")],"Round 1! Come on, have a crack!"),650)});
-function openBox(){renderBox();renderCombos();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
+function openBox(){renderBox();renderCombos();renderPlan();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
 
 /* ---------- meditate ---------- */
 const MED={
