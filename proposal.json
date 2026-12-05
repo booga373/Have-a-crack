@@ -1,0 +1,31 @@
+{
+ "date": "2026-12-06",
+ "status": "pending",
+ "items": [
+  {
+   "n": 1,
+   "title": "Carry on after the app closes",
+   "what": "If the phone closes or reloads the app in the middle of a walk or a boxing workout, the home screen offers to carry on from where it stopped, so the walk and the time aren't lost.",
+   "where": "Home screen, at the top, after the app was closed mid-walk or mid-workout (tap Carry on, then RESUME)",
+   "inspiredBy": "Strava's recording recovery and Boxing Timer: Round Trainer (picks up mid-session); a top request in Seconds Pro reviews",
+   "commit": "9a59f85a2f48121bbd9e5f31ba7b77ef7d17a4a8"
+  },
+  {
+   "n": 2,
+   "title": "Round plan for the boxing timer",
+   "what": "Pick Technique, Power or Defence (or write your own) and each round gets one thing to work on, said after 'Come on, have a crack!' and shown big under the clock.",
+   "where": "Boxing timer, under the punch combos: 'Round plan'",
+   "inspiredBy": "Boxing Timer: Round Trainer's round plans and Voice Corner",
+   "commit": "47d7c3c093cfc11db289d2028a0abfb562e1c446"
+  },
+  {
+   "n": 3,
+   "title": "Who's been out walking",
+   "what": "A family board on the home screen showing each person's kilometres this month and their weekly walking streak, from walks they recorded and ladder times.",
+   "where": "Home screen, under the list of walks",
+   "inspiredBy": "Strava weekly streaks and annual best efforts",
+   "commit": "8c87bedd2f9f6a69e4d423963af46ed470bbf570"
+  }
+ ],
+ "handledReplies": []
+}
