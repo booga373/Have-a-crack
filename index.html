@@ -690,6 +690,7 @@ button{cursor:pointer}
 .sync-status{margin:-28px 0 40px;font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:6px}
 .sync-status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .sync-status.ok::before{background:var(--go)}.sync-status.off::before{background:var(--pause)}
+.walk-board>p{margin:0 0 10px}.walk-board li.me{border:2px solid var(--go)}
 .etiquette{margin:6px 0 0;padding:14px 16px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line);font-size:.9rem;color:var(--muted)}
 .etiquette strong{color:var(--ink)}
 
@@ -765,6 +766,8 @@ button{cursor:pointer}
 .pips i.done{background:currentColor;opacity:.9}.pips i.now{opacity:1;transform:scale(1.25)}
 .box-next{color:inherit;opacity:.8;font-size:.95rem;min-height:1.4em}
 .combo-set{margin:14px 0 0;text-align:center}.combo-set .pickchips{justify-content:center;margin:6px 0 0}.combo-set small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
+.plan-set{margin:14px 0 0;text-align:center}.plan-set .pickchips{justify-content:center;margin:6px 0 0}.plan-set textarea{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2);min-height:96px;resize:vertical}.plan-set small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
+.box-focus{font-family:var(--f-display);font-weight:800;font-size:clamp(1.1rem,5vw,1.5rem);line-height:1.15;max-width:22ch;text-wrap:balance}.box-focus small{display:block;font-family:var(--f-body);font-size:.78rem;font-weight:700;opacity:.85;letter-spacing:.08em;text-transform:uppercase}
 .box-combo{font-family:var(--f-display);font-weight:800;font-size:clamp(1.5rem,7vw,2.4rem);line-height:1.1;min-height:1.1em;text-wrap:balance}.box-combo small{display:block;font-family:var(--f-body);font-size:.9rem;font-weight:700;opacity:.85;letter-spacing:.08em}
 #view-box[data-phase="work"]{background:var(--go);color:#fff}
 #view-box[data-phase="rest"]{background:var(--pause);color:#2a1d00}
@@ -954,6 +957,7 @@ button{cursor:pointer}
       <div class="brand-title"><h1>Have a Crack</h1><p>Walks, runs, boxing and meditation</p></div>
       <a class="back gear" href="#settings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></a>
     </header>
+    <div id="resume-slot"></div>
     <div id="shared-slot"></div>
     <div class="start-grid">
       <button class="hero-go" id="btn-new" type="button">
@@ -973,6 +977,7 @@ button{cursor:pointer}
       </div>
     </div>
     <div class="list" id="list"></div>
+    <section class="set-sec walk-board" id="walk-board" hidden></section>
     <p class="etiquette"><strong>On the farm:</strong> leave every gate as you find it, give stock a wide berth, keep dogs on a lead near sheep and cattle, and tell someone at the house which walk you're doing.</p>
     <div class="foot-actions">
       <button class="btn" type="button" id="btn-share-all"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>Share all walks</button>
@@ -1065,6 +1070,7 @@ button{cursor:pointer}
         </div>
         <p class="box-total">Total workout <b id="v-total" class="num">23:00</b></p>
         <div class="combo-set"><span class="label">Call out punch combos during rounds</span><div class="pickchips" id="combo-pick" role="group" aria-label="Punch combos"></div><small>1 jab · 2 cross · 3 lead hook · 4 rear hook · 5 lead uppercut · 6 rear uppercut</small></div>
+        <div class="plan-set"><span class="label">Round plan: a focus for each round</span><div class="pickchips" id="plan-pick" role="group" aria-label="Round plan"></div><div id="plan-own" hidden><textarea id="plan-text" maxlength="600" aria-label="Your round plan, one focus per line" placeholder="One per line, round 1 first. e.g.&#10;Jab only&#10;Body shots&#10;Everything you've got"></textarea></div><small id="plan-preview"></small></div>
         <p style="text-align:center;margin:10px 0 0"><button class="btn small" type="button" id="box-test">Hear the coach</button> <a class="btn small" href="#settings">Record coach voice</a></p>
       </div>
       <div class="box-run" id="box-run" hidden>
@@ -1072,6 +1078,7 @@ button{cursor:pointer}
         <div class="box-clock num" id="b-clock">0:10</div>
         <div class="box-round num" id="b-round">Round 1 of 6</div>
         <div class="pips" id="b-pips"></div>
+        <div class="box-focus" id="b-focus" hidden></div>
         <div class="box-combo" id="b-combo" aria-live="polite" hidden></div>
         <div class="box-next" id="b-next"></div>
       </div>
@@ -1344,13 +1351,25 @@ function getCss(v){return getComputedStyle(document.documentElement).getProperty
 /* ---------- home ---------- */
 let filter="all";
 document.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderList()}));
-function renderList(){const list=$("#list");const ws=store.walks.map(w=>({w,st:stats(w)})).filter(({st})=>{const k=st.dist/1000;return filter==="all"||(filter==="short"&&k<3)||(filter==="mid"&&k>=3&&k<7)||(filter==="long"&&k>=7)}).sort((a,b)=>a.st.dist-b.st.dist);
+function renderList(){renderWalkBoard();const list=$("#list");const ws=store.walks.map(w=>({w,st:stats(w)})).filter(({st})=>{const k=st.dist/1000;return filter==="all"||(filter==="short"&&k<3)||(filter==="mid"&&k>=3&&k<7)||(filter==="long"&&k>=7)}).sort((a,b)=>a.st.dist-b.st.dist);
   $("#btn-clear-samples").hidden=!store.walks.some(w=>w.sample);
   if(!store.walks.length){list.innerHTML=`<div class="empty"><strong>No walks yet.</strong><br>Tap “Record a new walk”, or import a GPX file from Strava, Apple Watch or Garmin.</div>`;return}
   if(!ws.length){list.innerHTML=`<div class="empty">No walks in this length range yet.</div>`;return}
   list.innerHTML=ws.map(({w,st})=>`<button class="card" type="button" data-id="${esc(w.id)}"><div class="thumb">${thumbSVG(w)}</div><div class="card-body"><h3>${esc(w.name)}</h3>${w.by?`<div class="by">Mapped by ${esc(w.by)}</div>`:""}
     <div class="meta"><span><b class="num">${fmtKm(st.dist)}</b> km</span><span>Walk <b class="num">${fmtMin(st.walkMin)}</b></span><span>Run <b class="num">${fmtMin(st.runMin)}</b></span>${st.hasEle?`<span><b class="num">${st.gain}</b> m climb</span>`:""}</div>
     <div class="tags"><span class="tag diff ${st.diff}">${DIFF[st.diff]}</span>${st.loop?'<span class="tag">Loop</span>':""}${(w.good||[]).slice(0,2).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${w.sample?'<span class="tag sample">Sample</span>':""}</div></div>${(lb=>lb.length?`<span class="champ" data-ladder="${esc(w.id)}" role="button" tabindex="0" aria-label="Gold medal: ${esc(lb[0].by)}, ${fmtClock(lb[0].ms)}. See the ladder"><span class="champ-pic">${avatar(lb[0].by,72)}<span class="champ-medal">${medalSvg(1,28)}</span></span><span class="champ-name">${esc(firstName(lb[0].by))}</span><span class="champ-time">${fmtClock(lb[0].ms)}</span></span>`:`<span class="champ empty" data-ladder="${esc(w.id)}" role="button" tabindex="0">${medalSvg(1,30)}Gold is up for grabs</span>`)(ladder(w))}</button>`).join("")}
+/* who's been out walking (like Strava's weekly streaks and best efforts): kilometres this month and a weekly streak for each person,
+   worked out from walks they recorded and full-route times on the ladder. Nothing new is stored. */
+function walkLog(){const out=[];store.walks.forEach(w=>{if(w.sample||!w.pts||w.pts.length<2)return;const km=stats(w).dist/1000;
+  if(w.by&&w.dur)out.push({by:w.by.trim(),at:w.created||0,km});(w.results||[]).forEach(r=>{if(r.by&&r.ms>0&&r.at)out.push({by:String(r.by).trim(),at:r.at,km})})});return out}
+const weekOf=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+function renderWalkBoard(){const el=$("#walk-board");if(!el)return;const log=walkLog(),nowD=new Date(),m0=new Date(nowD.getFullYear(),nowD.getMonth(),1).getTime(),me=meName();
+  const ppl=new Map();log.forEach(e=>{const k=e.by.toLowerCase();if(!ppl.has(k))ppl.set(k,{n:e.by,es:[]});ppl.get(k).es.push(e)});
+  const rows=[...ppl.values()].map(p=>{const wk=new Set(p.es.map(e=>weekOf(e.at)));let w=weekOf(Date.now());if(!wk.has(w))w=weekOf(w-3*864e5);let streak=0;while(wk.has(w)){streak++;w=weekOf(w-3*864e5)}
+    const mon=p.es.filter(e=>e.at>=m0);return{n:p.n,streak,km:mon.reduce((a,e)=>a+e.km,0),walks:mon.length,total:p.es.reduce((a,e)=>a+e.km,0)}}).filter(r=>r.walks||r.streak).sort((a,b)=>b.km-a.km||b.streak-a.streak).slice(0,12);
+  el.hidden=!rows.length;if(!rows.length){el.innerHTML="";return}
+  el.innerHTML=`<h2>Who's been out walking</h2><p style="color:var(--muted)">Kilometres in ${nowD.toLocaleDateString("en-AU",{month:"long"})}, from walks people recorded and full-route times on the ladder. Walk at least once a week to keep your streak going.</p>
+  <ol class="mm-board">${rows.map(r=>`<li class="${me&&r.n.toLowerCase()===me.toLowerCase()?"me":""}">${avatar(r.n,44)}<span style="min-width:0"><strong>${esc(r.n)}</strong><small>${r.total.toFixed(r.total<10?1:0)} km all up</small></span><span class="mm-n mm-streak"><b>${r.streak}</b><span>week streak</span></span><span class="mm-n"><b>${r.km.toFixed(r.km<10?1:0)}</b><span>km this month</span></span></li>`).join("")}</ol>`}
 $("#list").addEventListener("click",e=>{const m=e.target.closest("[data-ladder]");if(m){e.stopPropagation();openLadder(byId(m.dataset.ladder));return}const c=e.target.closest(".card");if(c)go("walk-"+c.dataset.id)});
 $("#list").addEventListener("keydown",e=>{const m=e.target.closest("[data-ladder]");if(m&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();openLadder(byId(m.dataset.ladder))}});
 $("#btn-new").addEventListener("click",()=>{follow=null;go("record")});
@@ -1441,7 +1460,8 @@ function openRecord(){if(!rec||rec.state==="idle"||rec.state==="stopped")rec=new
   $("#follow-bar").hidden=!follow;$("#r-left-l").textContent=follow?"min to go":"spots";
   const m=makeMap($("#rec-map"),"rec");
   if(m){m._over.clearLayers();rec.offLine=null;setTimeout(()=>m.invalidateSize(),60);if(follow){drawRoute(m,follow,stats(follow),{faint:true})}else m.setView([-37.15,145.34],15);
-    trackLine=L.polyline([],{color:getCss("--route"),weight:6,lineJoin:"round"}).addTo(m._over);meMarker=null;redrawTrack()}
+    trackLine=L.polyline([],{color:getCss("--route"),weight:6,lineJoin:"round"}).addTo(m._over);meMarker=null;redrawTrack();
+    rec.pins.forEach(pin=>L.circleMarker([pin.lat,pin.lon],{radius:7,color:"#fff",weight:2.5,fillColor:getCss("--pin"),fillOpacity:1}).addTo(m._over).bindTooltip(esc(pin.label),{permanent:true,direction:"top",offset:[0,-6],className:"spot-tip"}).bindPopup(pinPopup(pin)))}
   else{$("#rec-map").innerHTML=""}
   setRecView(recView);voiceLabel();startGPS();updateUI()}
 function startGPS(){const note=$("#gps-note");
@@ -1551,7 +1571,7 @@ function goPressed(){const first=rec.state==="idle";if(first){rec.acc=0;rec.next
   stayAwake(true);
   if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}
   if(!tick)tick=setInterval(onTick,250);if(lastFix&&!rec.demo)addPoint(lastFix[0],lastFix[1],lastFix[2],null)}
-function pausePressed(){rec.acc=elapsed();setState("paused");if(voice.km||voice.min)coach([rndClip("wpause")],"Paused.",null,talk);if(navigator.vibrate)try{navigator.vibrate([30,60,30])}catch(e){}}
+function pausePressed(){rec.acc=elapsed();setState("paused");saveResume();if(voice.km||voice.min)coach([rndClip("wpause")],"Paused.",null,talk);if(navigator.vibrate)try{navigator.vibrate([30,60,30])}catch(e){}}
 function stopPressed(){if(rec.state==="running")rec.acc=elapsed();setState("stopped");
   stayAwake(false);
   if((voice.km||voice.min)&&rec.pts.length>1)coach([rndClip("wdone")],`Finished. ${spokenKm(rec.dist)} in ${spokenTime(rec.acc)}. Great walk.`,SET.stats?`${spokenKm(rec.dist)} in ${spokenTime(rec.acc)}.`:null,talk);
@@ -1564,7 +1584,7 @@ function stopPressed(){if(rec.state==="running")rec.acc=elapsed();setState("stop
   pickChips("#save-tags",TERRAIN,follow?follow.tags:[]);pickChips("#save-good",GOOD,follow?follow.good:[]);discardArmed=false;$("#save-discard").textContent="Discard";
   openSheet("#sheet-save");setTimeout(()=>$("#save-name").focus(),50)}
 $("#b-go").addEventListener("click",goPressed);$("#b-pause").addEventListener("click",pausePressed);$("#b-stop").addEventListener("click",stopPressed);
-function onTick(){if(!rec)return;if(rec.demo&&rec.state==="running")demoStep();checkVoice();checkDaylight();updateUI()}
+function onTick(){if(!rec)return;if(rec.demo&&rec.state==="running")demoStep();checkVoice();checkDaylight();updateUI();if(rec&&(!rec.savedAt||Date.now()-rec.savedAt>5000)){rec.savedAt=Date.now();saveResume()}}
 function pickChips(sel,opts,on){const el=$(sel);el.innerHTML=opts.map(o=>`<button type="button" class="chip" aria-pressed="${(on||[]).includes(o)}">${esc(o)}</button>`).join("");
   el.onclick=e=>{const b=e.target.closest(".chip");if(b)b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed")!=="true"))}}
 const picked=sel=>[...document.querySelectorAll(sel+" .chip[aria-pressed=true]")].map(b=>b.textContent);
@@ -1582,7 +1602,7 @@ $("#save-form").addEventListener("submit",e=>{e.preventDefault();const name=$("#
   const by=$("#save-by").value.trim();if(!by){$("#save-by").focus();toast("Add who did the walk");return}try{localStorage.setItem("walkies.by",by)}catch(e){}
   const w={id:uid(name),name,by,desc:$("#save-desc").value.trim(),tags:picked("#save-tags"),good:picked("#save-good"),pts,pins:rec.pins.slice(),dur:rec.acc,created:Date.now()};
   store.walks.push(w);save();$("#sheet-save").hidden=true;endRecording();toast("Saved “"+name+"”");follow=null;go("walk-"+w.id)});
-function endRecording(){if(watchId!=null)try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null;clearInterval(tick);tick=null;rec=null;lastFix=null}
+function endRecording(){clearResume();if(watchId!=null)try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null;clearInterval(tick);tick=null;rec=null;lastFix=null}
 $("#rec-close").addEventListener("click",()=>{if(rec&&(rec.state==="running"||rec.state==="paused")){toast("Tap STOP to finish or save this walk first");return}endRecording();go(follow?"walk-"+follow.id:"")});
 
 /* voice updates */
@@ -1833,7 +1853,7 @@ const mmss=s=>Math.floor(s/60)+":"+String(Math.max(0,s)%60).padStart(2,"0");
 function renderBox(){$("#v-round").textContent=mmss(box.round);$("#v-rest").textContent=box.rest?mmss(box.rest):"None";$("#v-rounds").textContent=box.rounds;$("#v-prep").textContent=box.prep?mmss(box.prep):"None";
   $("#v-total").textContent=mmss(box.prep+box.round*box.rounds+box.rest*(box.rounds-1));
   document.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.p===[box.round,box.rest,box.rounds].join(","))));
-  try{localStorage.setItem("hac.box",JSON.stringify(box))}catch(e){}}
+  try{localStorage.setItem("hac.box",JSON.stringify(box))}catch(e){}if(typeof renderPlan==="function"&&$("#plan-pick").childElementCount)renderPlan()}
 document.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.s;box[k]=Math.min(LIM[k][1],Math.max(LIM[k][0],box[k]+ +b.dataset.d));renderBox()}));
 document.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>{const[r,re,n]=b.dataset.p.split(",").map(Number);Object.assign(box,{round:r,rest:re,rounds:n});renderBox()}));
 let ac=null;function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){ac=null}return ac}
@@ -1843,15 +1863,28 @@ function clapper(){for(let k=0;k<6;k++)tone(1800,k*.13,.06,.5,"square")}
 function beep(){tone(1000,0,.15,.4,"square")}
 let bt={state:"idle",phase:"prep",round:1,endsAt:0,remaining:0,warned:false,lastSec:-1},bTick=null,bWake=null;
 const pnow=()=>Date.now();
-function startPhase(ph,base,quiet){bt.phase=ph;bt.warned=false;bt.mid=false;bt.lastSec=-1;bt.nextCombo=(base||pnow())+5000;const dur=ph==="prep"?box.prep:ph==="work"?box.round:box.rest;bt.endsAt=(base||pnow())+dur*1000;lockScreenInfo();
-  if(quiet){}else if(ph==="work"){bell(1);setTimeout(()=>{const last=bt.round===box.rounds&&box.rounds>1;coach([roundClip(bt.round),last?(rndClip("last")||rndClip("start")):rndClip("start")],last?`Last round! This is what you trained for. Come on, have a crack!`:`Round ${bt.round}! Come on, have a crack!`)},650)}
+function startPhase(ph,base,quiet){bt.phase=ph;bt.warned=false;bt.mid=false;bt.lastSec=-1;bt.nextCombo=(base||pnow())+(ph==="work"&&focusFor(bt.round)?8000:5000);const dur=ph==="prep"?box.prep:ph==="work"?box.round:box.rest;bt.endsAt=(base||pnow())+dur*1000;lockScreenInfo();
+  if(quiet){}else if(ph==="work"){bell(1);setTimeout(()=>{const last=bt.round===box.rounds&&box.rounds>1;const f=focusFor(bt.round),fs=f?` This round: ${f.replace(/[.!]*$/,".")}`:"";coach([roundClip(bt.round),last?(rndClip("last")||rndClip("start")):rndClip("start")],(last?`Last round! This is what you trained for. Come on, have a crack!`:`Round ${bt.round}! Come on, have a crack!`)+fs,fs?fs.trim():null)},650)}
   else if(ph==="rest"){bell(2);setTimeout(()=>coach([rndClip("rest")],pick(["Great round. Breathe deep and recover.","Good work. Shake out the arms and slow your breathing.","That's the way. Drink some water and reset."])+` ${box.rounds-bt.round} ${box.rounds-bt.round===1?"round":"rounds"} to go!`),900)}
   else if(ph==="prep"){coach([rndClip("prep")],"Gloves on. Let's get to work!")}
   paintBox()}
 function nextPhase(q){const b=bt.endsAt;if(bt.phase==="prep")return startPhase("work",b,q);
   if(bt.phase==="work"){if(bt.round>=box.rounds){finishBox();return}if(box.rest>0)return startPhase("rest",b,q);bt.round++;return startPhase("work",b,q)}
   if(bt.phase==="rest"){bt.round++;return startPhase("work",b,q)}}
-function finishBox(){bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+function finishBox(){clearResume();bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+/* round plan (like the round plans in Boxing Timer: Round Trainer and a coach's notes on the pads): a focus for each round,
+   said after "Come on, have a crack!" and shown big under the clock. Pick a ready-made plan or write your own, one line per round. */
+const PLANS={technique:{t:"Technique",list:["Jab only. Make it snappy","One-two, hands straight back to your chin","Footwork. In and out, circle left and right","Double jab, then the cross","Hook off the jab","Mix it up. Everything you've learned"]},
+  power:{t:"Power",list:["Sit down on the cross","Big hooks. Turn the hips","Body shots. Bend the knees and dig in","Uppercuts in close","Power one-twos, reset after each","Everything at full power"]},
+  defence:{t:"Defence",list:["Hands up. Slip the jab","Roll under the hook and come back","Block and counter","Pull back, then fire the cross","Angles. Move after every combo","Defence first, then let your hands go"]}};
+if(!SET.plan)SET.plan="off";if(SET.planText==null)SET.planText="";
+function planList(){if(SET.plan==="own")return SET.planText.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,30);return PLANS[SET.plan]?PLANS[SET.plan].list:[]}
+function focusFor(n){const l=planList();return l.length&&n>0?l[(n-1)%l.length]:""}
+function renderPlan(){const el=$("#plan-pick");el.innerHTML=[["off","Off"],...Object.entries(PLANS).map(([k,v])=>[k,v.t]),["own","My own"]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${SET.plan===v}">${l}</button>`).join("");
+  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.plan=b.dataset.v;saveSet();renderPlan();if(SET.plan==="own"&&!SET.planText)setTimeout(()=>$("#plan-text").focus(),50)};
+  $("#plan-own").hidden=SET.plan!=="own";if($("#plan-text").value!==SET.planText&&document.activeElement!==$("#plan-text"))$("#plan-text").value=SET.planText;
+  const l=planList();$("#plan-preview").textContent=SET.plan==="off"?"Give each round one thing to work on.":l.length?l.slice(0,Math.min(box.rounds,l.length)).map((x,i)=>`${i+1}. ${x}`).join(" · ")+(box.rounds>l.length?" · then it starts again":""):"Write one focus per line."}
+$("#plan-text").addEventListener("input",e=>{SET.planText=e.target.value.slice(0,600);saveSet();const l=planList();$("#plan-preview").textContent=l.length?l.slice(0,Math.min(box.rounds,l.length)).map((x,i)=>`${i+1}. ${x}`).join(" · "):"Write one focus per line."});
 /* punch combo call-outs (like Precision Boxing Coach and Boxing Combo Timer): the coach calls a combo every few seconds
    while the round is on, and it shows big on screen. Kept quiet for the bell, the halfway call and the last 10 seconds. */
 const PUNCH={1:"Jab",2:"Cross",3:"Hook",4:"Rear hook",5:"Uppercut",6:"Rear uppercut",s:"Slip",r:"Roll",d:"Duck"};
@@ -1878,13 +1911,15 @@ function boxTick(){if(bt.state!=="running")return;
   if(bt.phase==="work"&&!bt.warned&&rem<=10000&&box.round>15){bt.warned=true;clapper();setTimeout(()=>coach([rndClip("ten")],pick(["Ten seconds! Finish strong!","Ten seconds! Let your hands go!","Ten seconds! Big finish, you've got this!"])),700)}
   if(bt.phase==="work"&&!bt.mid&&box.round>=60&&rem<=box.round*500&&rem>12000){bt.mid=true;bt.nextCombo=pnow()+3500;coach([rndClip("half")],pick(["Halfway there. Hands up, keep moving!","Looking good. Work that jab!","Stay light on your feet. You're doing great!","Keep breathing, keep punching. Good work!"]))}
   if(sec!==bt.lastSec){bt.lastSec=sec;if((bt.phase==="rest"||bt.phase==="prep")&&sec<=3)beep()}
-  comboTick(rem);paintBox()}
+  comboTick(rem);if(!bt.savedAt||pnow()-bt.savedAt>3000){bt.savedAt=pnow();saveResume()}paintBox()}
 function paintBox(){const v=$("#view-box"),idle=bt.state==="idle";$("#box-setup").hidden=!idle;$("#box-run").hidden=idle;
   let ph=idle?"idle":bt.phase;const rem=bt.state==="paused"?bt.remaining:bt.endsAt-pnow();if(ph==="work"&&rem<=10000&&bt.state!=="done")ph="warn";v.dataset.phase=ph;
   $("#b-phase").textContent=bt.state==="done"?"Done!":bt.phase==="prep"?"Get ready":bt.phase==="rest"?"Rest":ph==="warn"?"10 seconds!":"Fight";
   $("#b-clock").textContent=bt.state==="done"?mmss(box.round*box.rounds):mmss(Math.ceil(Math.max(0,rem)/1000));
   $("#b-round").textContent=bt.state==="done"?`${box.rounds} rounds complete`:`Round ${bt.round} of ${box.rounds}`;
   $("#b-pips").innerHTML=Array.from({length:box.rounds},(_,k)=>`<i class="${k+1<bt.round||bt.state==="done"?"done":k+1===bt.round&&bt.phase==="work"?"now":""}"></i>`).join("");
+  const fNow=bt.state==="done"?"":bt.phase==="work"?focusFor(bt.round):focusFor(bt.phase==="prep"?1:bt.round+1),fEl=$("#b-focus");fEl.hidden=!fNow;
+  if(fNow)fEl.innerHTML=`<small>${bt.phase==="work"?"This round":"Next round"}</small>${esc(fNow)}`;
   $("#b-next").textContent=bt.state==="done"?"":bt.phase==="rest"||bt.phase==="prep"?`Next: round ${bt.phase==="prep"?1:bt.round+1}, ${mmss(box.round)}`:bt.round<box.rounds?`Then ${box.rest?mmss(box.rest)+" rest":"straight into the next round"}`:"Final round";
   const st=$("#box-status");st.className="status";st.textContent=bt.state==="running"?"Live":bt.state==="paused"?"Paused":bt.state==="done"?"Finished":"Ready";
   $("#x-go").disabled=bt.state==="running";$("#x-go").querySelector("span").textContent=bt.state==="paused"?"RESUME":bt.state==="done"?"AGAIN":"GO";
@@ -1894,11 +1929,11 @@ $("#x-go").addEventListener("click",()=>{audio();
   else{bt={state:"running",phase:"prep",round:1,endsAt:0,remaining:0,warned:false,lastSec:-1};if(box.prep>0)startPhase("prep");else startPhase("work")}
   stayAwake(true);lockScreenInfo();
   if(!bTick)bTick=setInterval(boxTick,100);paintBox()});
-$("#x-pause").addEventListener("click",()=>{bt.remaining=bt.endsAt-pnow();bt.state="paused";coach([rndClip("pause")],pick(["Take a moment. We go again when you're ready.","Paused. Catch your breath."]));paintBox()});
-$("#x-stop").addEventListener("click",()=>{clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
+$("#x-pause").addEventListener("click",()=>{bt.remaining=bt.endsAt-pnow();bt.state="paused";saveResume();coach([rndClip("pause")],pick(["Take a moment. We go again when you're ready.","Paused. Catch your breath."]));paintBox()});
+$("#x-stop").addEventListener("click",()=>{clearResume();clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
 $("#box-close").addEventListener("click",()=>{if(bt.state==="running"||bt.state==="paused"){toast("Tap STOP to end the workout first");return}bt={state:"idle",phase:"prep",round:1};go("")});
 $("#box-test").addEventListener("click",()=>{audio();bell(1);setTimeout(()=>coach([roundClip(1),rndClip("start")],"Round 1! Come on, have a crack!"),650)});
-function openBox(){renderBox();renderCombos();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
+function openBox(){renderBox();renderCombos();renderPlan();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
 
 /* ---------- meditate ---------- */
 const MED={
@@ -2092,17 +2127,42 @@ async function route(){const h=decodeURIComponent(location.hash.slice(1));
   if(h==="meditate"){show("medhome");renderMedHome();return}
   if(h==="settings"){show("settings");renderSettings();return}
   if(h.startsWith("walk-")){const w=byId(h.slice(5));if(w){show("detail");renderDetail(w,false);return}}
-  show("home");renderList()}
+  show("home");renderList();offerResume()}
 function show(v){$("#view-medhome").hidden=v!=="medhome";$("#view-settings").hidden=v!=="settings";$("#view-box").hidden=v!=="box";$("#view-home").hidden=v!=="home";$("#view-detail").hidden=v!=="detail";$("#view-record").hidden=v!=="record";if(v!=="record")window.scrollTo(0,0)}
 window.addEventListener("hashchange",route);
 let errShown=0;window.addEventListener("error",()=>{if(Date.now()-errShown>8000){errShown=Date.now();toast("Something didn't load properly. Close the app and open it again.")}});
 
+/* ---------- carry on after the app closes (like Strava's recording recovery, and boxing timers that pick up where you left off) ----------
+   While a walk or a boxing workout is on, it's saved on this phone every few seconds. If the phone closes the page or it reloads,
+   the home screen offers to carry on, paused at the point it stopped. Time while the app was closed isn't counted. */
+const RESUME_KEY="hac.resume";
+function saveResume(){try{
+  if(rec&&!rec.demo&&(rec.state==="running"||rec.state==="paused")&&rec.pts.length){
+    const o={kind:"walk",at:Date.now(),followId:follow&&byId(follow.id)===follow?follow.id:null,acc:elapsed(),dist:rec.dist,pts:rec.pts,pins:rec.pins,nextKm:rec.nextKm,nextMin:rec.nextMin};
+    try{localStorage.setItem(RESUME_KEY,JSON.stringify(o))}catch(e){/* phone storage full: keep the track, drop spot photos */o.pins=o.pins.map(p=>{const q=Object.assign({},p);delete q.photo;return q});localStorage.setItem(RESUME_KEY,JSON.stringify(o))}}
+  else if(bt.state==="running"||bt.state==="paused")localStorage.setItem(RESUME_KEY,JSON.stringify({kind:"box",at:Date.now(),box,bt:{phase:bt.phase,round:bt.round,remaining:bt.state==="paused"?bt.remaining:bt.endsAt-pnow()}}))
+}catch(e){}}
+function clearResume(){try{localStorage.removeItem(RESUME_KEY)}catch(e){}}
+function readResume(){try{const o=JSON.parse(localStorage.getItem(RESUME_KEY)||"null");if(o&&(o.kind==="walk"||o.kind==="box")&&Date.now()-o.at<12*3600e3)return o;if(o)clearResume()}catch(e){}return null}
+function offerResume(){const el=$("#resume-slot");if(!el)return;const busy=(rec&&(rec.state==="running"||rec.state==="paused"))||bt.state==="running"||bt.state==="paused";const o=busy?null:readResume();
+  if(!o){el.innerHTML="";return}const ago=fmtMin(Math.max(1,(Date.now()-o.at)/60000));let txt;
+  if(o.kind==="walk"){const w=o.followId?byId(o.followId):null;txt=`<strong>Your walk${w?" on "+esc(w.name):""} stopped</strong> ${ago} ago at <b class="num">${(o.dist/1000).toFixed(2)} km</b>, <b class="num">${fmtClock(o.acc)}</b>.`}
+  else txt=`<strong>Your boxing workout stopped</strong> ${ago} ago in round ${o.bt.round} of ${o.box.rounds}.`;
+  el.innerHTML=`<div class="shared-banner" role="status"><span>${txt} Carry on where you left off?</span><span style="display:flex;gap:8px"><button class="btn primary small" type="button" id="rs-go">Carry on</button><button class="btn small" type="button" id="rs-no">Discard</button></span></div>`;
+  $("#rs-no").onclick=()=>{clearResume();el.innerHTML="";toast(o.kind==="walk"?"Unfinished walk discarded":"Unfinished workout discarded")};
+  $("#rs-go").onclick=()=>{el.innerHTML="";if(o.kind==="walk"){follow=o.followId?byId(o.followId)||null:null;rec=newRec();
+      Object.assign(rec,{state:"paused",acc:o.acc,dist:o.dist,pts:o.pts||[],pins:o.pins||[],nextKm:o.nextKm,nextMin:o.nextMin,newSeg:true});go("record");toast("Walk restored. Tap RESUME to carry on.")}
+    else{Object.assign(box,o.box);bt={state:"paused",phase:o.bt.phase,round:o.bt.round,endsAt:0,remaining:Math.max(1000,o.bt.remaining),warned:false,mid:false,lastSec:-1};go("boxing");toast("Workout restored. Tap RESUME to carry on.")}}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveResume()});
+window.addEventListener("pagehide",saveResume);
+/* reopened on the recorder or timer after the page was closed: start at home, where the carry-on offer is */
+if(readResume()&&/^#(record|boxing)$/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);
 load();if(store.initialised)delete store.initialised;ensurePeople();dropSamples();saveQuiet();
 document.querySelectorAll(".map-toggle").forEach(b=>b.textContent=tileMode==="sat"?"Map view":"Satellite");
 route();
 idb.all().catch(()=>{}).then(()=>setTimeout(sync,400));
 /* auto-update: GitHub lets phones keep an old copy for ~10 minutes, so check for a newer build and reload when it's safe */
-const BUILD="20261129183402";
+const BUILD="20261206183349";
 async function checkUpdate(){if(IN_CLAUDE||BUILD==="BUILD_ID")return;try{const t=await(await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD){const busy=(rec&&(rec.state==="running"||rec.state==="paused"))||bt.state==="running"||bt.state==="paused"||!$("#sheet-save").hidden||!$("#sheet-rec").hidden;
     if(busy){setTimeout(checkUpdate,60000);return}toast("Updating Have a Crack…");setTimeout(()=>location.reload(),800)}}catch(e){}}
