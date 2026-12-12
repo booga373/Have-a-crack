@@ -176,6 +176,7 @@ button{cursor:pointer}
 .pips i{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;opacity:.5}
 .pips i.done{background:currentColor;opacity:.9}.pips i.now{opacity:1;transform:scale(1.25)}
 .box-next{color:inherit;opacity:.8;font-size:.95rem;min-height:1.4em}
+.box-log{margin:14px 0 0;padding:12px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}.box-log p{margin:0;font-size:.92rem}.box-log .bars{display:flex;align-items:flex-end;gap:4px;height:46px;margin:10px 0 2px}.box-log .bars i{flex:1;min-height:3px;border-radius:3px 3px 0 0;background:var(--line)}.box-log .bars i.on{background:var(--stop)}.box-log small{display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem}
 .combo-set{margin:14px 0 0;text-align:center}.combo-set .pickchips{justify-content:center;margin:6px 0 0}.combo-set small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
 .plan-set{margin:14px 0 0;text-align:center}.plan-set .pickchips{justify-content:center;margin:6px 0 0}.plan-set textarea{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2);min-height:96px;resize:vertical}.plan-set small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
 .box-focus{font-family:var(--f-display);font-weight:800;font-size:clamp(1.1rem,5vw,1.5rem);line-height:1.15;max-width:22ch;text-wrap:balance}.box-focus small{display:block;font-family:var(--f-body);font-size:.78rem;font-weight:700;opacity:.85;letter-spacing:.08em;text-transform:uppercase}
@@ -480,6 +481,7 @@ button{cursor:pointer}
           <div class="stepper"><span class="label">Get ready</span><div><button type="button" data-s="prep" data-d="-5" aria-label="Less get-ready time">−</button><b id="v-prep" class="num">0:10</b><button type="button" data-s="prep" data-d="5" aria-label="More get-ready time">+</button></div></div>
         </div>
         <p class="box-total">Total workout <b id="v-total" class="num">23:00</b></p>
+        <div class="box-log" id="box-log"></div>
         <div class="combo-set"><span class="label">Call out punch combos during rounds</span><div class="pickchips" id="combo-pick" role="group" aria-label="Punch combos"></div><small>1 jab · 2 cross · 3 lead hook · 4 rear hook · 5 lead uppercut · 6 rear uppercut</small></div>
         <div class="plan-set"><span class="label">Round plan: a focus for each round</span><div class="pickchips" id="plan-pick" role="group" aria-label="Round plan"></div><div id="plan-own" hidden><textarea id="plan-text" maxlength="600" aria-label="Your round plan, one focus per line" placeholder="One per line, round 1 first. e.g.&#10;Jab only&#10;Body shots&#10;Everything you've got"></textarea></div><small id="plan-preview"></small></div>
         <p style="text-align:center;margin:10px 0 0"><button class="btn small" type="button" id="box-test">Hear the coach</button> <a class="btn small" href="#settings">Record coach voice</a></p>
@@ -1329,7 +1331,20 @@ function startPhase(ph,base,quiet){bt.phase=ph;bt.warned=false;bt.mid=false;bt.l
 function nextPhase(q){const b=bt.endsAt;if(bt.phase==="prep")return startPhase("work",b,q);
   if(bt.phase==="work"){if(bt.round>=box.rounds){finishBox();return}if(box.rest>0)return startPhase("rest",b,q);bt.round++;return startPhase("work",b,q)}
   if(bt.phase==="rest"){bt.round++;return startPhase("work",b,q)}}
-function finishBox(){clearResume();bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+function finishBox(){logBox(box.rounds);clearResume();bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+/* training log (like RoundBell's training log and Round Trainer's workout history): every finished workout, or the rounds done
+   before STOP, is noted on this phone. Shows rounds this week, a day streak and the last 14 days under the timer settings. */
+const BOXLOG_KEY="hac.boxlog";
+function boxLog(){try{const a=JSON.parse(localStorage.getItem(BOXLOG_KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+function logBox(rounds){if(!(rounds>0))return;const a=boxLog();a.push({at:Date.now(),rounds,secs:rounds*box.round});try{localStorage.setItem(BOXLOG_KEY,JSON.stringify(a.slice(-500)))}catch(e){}renderBoxLog()}
+function renderBoxLog(){const el=$("#box-log");if(!el)return;const a=boxLog(),day=t=>new Date(t).toLocaleDateString("en-CA");
+  if(!a.length){el.innerHTML=`<p><strong>Your training</strong><br><span style="color:var(--muted)">Finish a round and it shows up here, with your rounds this week and your day streak.</span></p>`;return}
+  const days=new Map();a.forEach(e=>days.set(day(e.at),(days.get(day(e.at))||0)+e.rounds));
+  let d=new Date();if(!days.has(day(d)))d.setDate(d.getDate()-1);let streak=0;while(days.has(day(d))){streak++;d.setDate(d.getDate()-1)}
+  const wk=a.filter(e=>Date.now()-e.at<7*864e5).reduce((s,e)=>s+e.rounds,0),mins=a.reduce((s,e)=>s+e.secs,0)/60;
+  const last=[];for(let k=13;k>=0;k--){const t=new Date();t.setDate(t.getDate()-k);last.push(days.get(day(t))||0)}const mx=Math.max(1,...last);
+  el.innerHTML=`<p><strong>Your training</strong> · <b class="num">${wk}</b> ${wk===1?"round":"rounds"} this week · <b class="num">${streak}</b> day streak · <b class="num">${mins<1?Math.round(mins*60)+" s":fmtMin(mins)}</b> of rounds all up</p>
+  <div class="bars" role="img" aria-label="Rounds each day for the last 14 days">${last.map(n=>`<i class="${n?"on":""}" style="height:${n?Math.max(12,Math.round(n/mx*100)):6}%" title="${n} rounds"></i>`).join("")}</div><small><span>2 weeks ago</span><span>Today</span></small>`}
 /* round plan (like the round plans in Boxing Timer: Round Trainer and a coach's notes on the pads): a focus for each round,
    said after "Come on, have a crack!" and shown big under the clock. Pick a ready-made plan or write your own, one line per round. */
 const PLANS={technique:{t:"Technique",list:["Jab only. Make it snappy","One-two, hands straight back to your chin","Footwork. In and out, circle left and right","Double jab, then the cross","Hook off the jab","Mix it up. Everything you've learned"]},
@@ -1388,10 +1403,10 @@ $("#x-go").addEventListener("click",()=>{audio();
   stayAwake(true);lockScreenInfo();
   if(!bTick)bTick=setInterval(boxTick,100);paintBox()});
 $("#x-pause").addEventListener("click",()=>{bt.remaining=bt.endsAt-pnow();bt.state="paused";saveResume();coach([rndClip("pause")],pick(["Take a moment. We go again when you're ready.","Paused. Catch your breath."]));paintBox()});
-$("#x-stop").addEventListener("click",()=>{clearResume();clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
+$("#x-stop").addEventListener("click",()=>{clearResume();clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;if(was.state==="running"||was.state==="paused")logBox(was.phase==="rest"?was.round:was.round-1);bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
 $("#box-close").addEventListener("click",()=>{if(bt.state==="running"||bt.state==="paused"){toast("Tap STOP to end the workout first");return}bt={state:"idle",phase:"prep",round:1};go("")});
 $("#box-test").addEventListener("click",()=>{audio();bell(1);setTimeout(()=>coach([roundClip(1),rndClip("start")],"Round 1! Come on, have a crack!"),650)});
-function openBox(){renderBox();renderCombos();renderPlan();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
+function openBox(){renderBoxLog();renderBox();renderCombos();renderPlan();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
 
 /* ---------- meditate ---------- */
 const MED={
