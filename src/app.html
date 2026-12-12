@@ -148,6 +148,7 @@ button{cursor:pointer}
 .vs-gold{display:flex;align-items:center;justify-content:center;gap:8px;margin:-2px 0 10px;font-weight:600;font-size:.95rem;text-align:center}
 .vs-gold b{font-variant-numeric:tabular-nums}.vs-gold.ahead b{color:var(--go)}.vs-gold.behind b{color:var(--stop)}
 .next-turn{display:flex;align-items:center;justify-content:center;gap:10px;margin:-2px 0 10px;padding:8px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-weight:600;font-size:1rem;text-align:center}
+.ghost-dot{width:32px;height:32px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 3px #f5c518,0 2px 8px rgba(0,0,0,.35)}.ghost-dot svg{margin-top:-3px}
 .next-turn svg{flex:none;color:var(--accent);transition:transform .3s}.next-turn b{font-variant-numeric:tabular-nums}
 .awake-tip{margin:10px 0 0;text-align:center;font-size:.8rem;color:var(--muted)}
 .extras{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -869,7 +870,7 @@ function openRecord(){if(!rec||rec.state==="idle"||rec.state==="stopped")rec=new
   $("#rec-title").textContent=follow?follow.name:"New walk";
   $("#follow-bar").hidden=!follow;$("#r-left-l").textContent=follow?"min to go":"spots";
   const m=makeMap($("#rec-map"),"rec");
-  if(m){m._over.clearLayers();rec.offLine=null;setTimeout(()=>m.invalidateSize(),60);if(follow){drawRoute(m,follow,stats(follow),{faint:true})}else m.setView([-37.15,145.34],15);
+  if(m){m._over.clearLayers();rec.offLine=null;rec.ghost=null;setTimeout(()=>m.invalidateSize(),60);if(follow){drawRoute(m,follow,stats(follow),{faint:true})}else m.setView([-37.15,145.34],15);
     trackLine=L.polyline([],{color:getCss("--route"),weight:6,lineJoin:"round"}).addTo(m._over);meMarker=null;redrawTrack();
     rec.pins.forEach(pin=>L.circleMarker([pin.lat,pin.lon],{radius:7,color:"#fff",weight:2.5,fillColor:getCss("--pin"),fillOpacity:1}).addTo(m._over).bindTooltip(esc(pin.label),{permanent:true,direction:"top",offset:[0,-6],className:"spot-tip"}).bindPopup(pinPopup(pin)))}
   else{$("#rec-map").innerHTML=""}
@@ -900,8 +901,8 @@ function updateUI(){if(!rec)return;const s=rec.state;
   const el=elapsed();$("#r-clock").textContent=fmtClock(el);$("#r-dist").textContent=(rec.dist/1000).toFixed(2);
   $("#r-pace").textContent=rec.dist>50?fmtPace(el/(rec.dist/1000)):"–";$("#r-climb").textContent=climb(rec.pts).gain;
   if(follow){const fs=followStats();const rp=routePos();const frac=rp?rp.frac:0;
-    $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp);if(!turnTick(rp))spotTick(rp)}
-  else{$("#vs-gold").hidden=true;$("#next-turn").hidden=true;$("#r-left").textContent=rec.pins.length}
+    $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp);ghostTick();if(!turnTick(rp))spotTick(rp)}
+  else{ghostTick();$("#vs-gold").hidden=true;$("#next-turn").hidden=true;$("#r-left").textContent=rec.pins.length}
   if(s!=="running")$("#off-route").hidden=true}
 /* race the gold medal: compares your time so far with the gold holder's pace over the same distance (Strava Live Segments style) */
 function goldGap(rp){if(!follow||!rp||rp.frac<.03||rec.state==="idle")return null;if(rec.goldFor!==follow){rec.gold=ladder(follow)[0]||null;rec.goldFor=follow}const g=rec.gold;if(!g)return null;
@@ -913,6 +914,18 @@ function paintGold(rp){const el=$("#vs-gold"),g=goldGap(rp);if(!g){el.hidden=tru
   el.innerHTML=medalSvg(1,22)+(near?`<span>Right on ${goldWho(g)} gold pace</span>`:`<span><b>${gapTxt(g.diff)} ${g.diff<0?"ahead of":"behind"}</b> ${goldWho(g)} gold pace</span>`)}
 function spokenGap(rp){const g=goldGap(rp);if(!g)return"";const who=g.mine?"your own record":firstName(g.who)+"'s gold medal pace";if(Math.abs(g.diff)<5000)return` You're right on ${who}.`;
   const s=Math.round(Math.abs(g.diff)/1000),t=s<60?s+(s===1?" second":" seconds"):spokenTime(s*1000);return` You're ${t} ${g.diff<0?"ahead of":"behind"} ${who}.`}
+/* gold ghost on the map (like GhostLoop's ghost runs and Strava Live Segments): a gold medal moves along the route at the
+   gold holder's average pace, so you can see whether you're in front or behind. Nothing is stored; it uses the ladder's best time. */
+if(SET.ghost==null)SET.ghost=true;
+function ghostTick(){const m=maps.rec;if(!rec||!m||!window.L)return;let g=null;
+  if(follow&&SET.ghost&&rec.state!=="idle"&&rec.state!=="stopped"){if(rec.goldFor!==follow){rec.gold=ladder(follow)[0]||null;rec.goldFor=follow}g=rec.gold}
+  if(!g||!(g.ms>0)||follow.pts.length<2){if(rec.ghost){m._over.removeLayer(rec.ghost);rec.ghost=null}return}
+  const fs=followStats(),P=follow.pts,c=fs.c,d=Math.min(1,elapsed()/g.ms)*fs.dist;let i=1;while(i<c.length-1&&c[i]<d)i++;
+  const f=Math.max(0,Math.min(1,(d-c[i-1])/((c[i]-c[i-1])||1))),ll=[P[i-1][0]+(P[i][0]-P[i-1][0])*f,P[i-1][1]+(P[i][1]-P[i-1][1])*f];
+  if(rec.ghost){rec.ghost.setLatLng(ll);return}
+  const me=meName(),mine=!!me&&me.trim().toLowerCase()===g.by.trim().toLowerCase();
+  rec.ghost=L.marker(ll,{icon:L.divIcon({className:"",html:`<div class="ghost-dot">${medalSvg(1,26)}</div>`,iconSize:[32,32],iconAnchor:[16,16]}),interactive:false,zIndexOffset:400}).addTo(m._over)
+    .bindTooltip(mine?"Your record pace":esc(firstName(g.by))+"\u2019s gold pace",{permanent:true,direction:"right",offset:[14,0],className:"spot-tip"})}
 /* where am I on the route I'm following? Measures to the line between route points (not just the points),
    and on loops or out-and-backs picks the stretch that matches how far I've walked, so the start of a loop isn't mistaken for the finish */
 function followStats(){if(!rec.fs||rec.fsFor!==follow){rec.fs=stats(follow);rec.fsFor=follow}return rec.fs}
@@ -1224,6 +1237,7 @@ function renderSettings(){const el=$("#view-settings");const ic={play:'<svg widt
     <div class="set-row"><span class="label">Voice update every time</span>${chipRow("s-vmin",MIN_OPTS,voice.min)}</div>
     <div class="set-row"><span class="label">Directions when walking a saved route</span>${chipRow("s-turns",[["1","Say the turns"],["0","Off"]],SET.turns?1:0)}</div>
     <div class="set-row"><span class="label">Read out spots coming up on a saved route</span>${chipRow("s-spots",[["1","Read them out"],["0","Off"]],SET.spotCues?1:0)}</div>
+    <div class="set-row"><span class="label">Show the gold medal pace on the map when walking a saved route</span>${chipRow("s-ghost",[["1","Show it"],["0","Off"]],SET.ghost?1:0)}</div>
     <div class="set-row"><span class="label">Map style</span>${chipRow("s-map",[["sat","Satellite"],["map","Street map"]],tileMode)}</div>
   </section>
   <div class="foot-actions"><a class="btn" href="#">Done</a></div>`;
@@ -1234,7 +1248,7 @@ function renderSettings(){const el=$("#view-settings");const ic={play:'<svg widt
   whoPick($("#s-me"),meName(),p=>{SET.me=p.id;saveSet();try{localStorage.setItem("walkies.by",p.name)}catch(e){}toast("Hi "+firstName(p.name)+"!");renderSettings()},true);
   if($("#s-me-edit"))$("#s-me-edit").onclick=()=>openPerson(store.people.find(p=>p.id===SET.me));
   el.querySelectorAll("[data-recall]").forEach(b=>b.onclick=()=>openRecorder(todoList(b.dataset.recall)));
-  bind("#s-stats",v=>{SET.stats=v==="1";saveSet()});bind("#s-turns",v=>{SET.turns=v==="1";saveSet()});bind("#s-spots",v=>{SET.spotCues=v==="1";saveSet()});
+  bind("#s-stats",v=>{SET.stats=v==="1";saveSet()});bind("#s-turns",v=>{SET.turns=v==="1";saveSet()});bind("#s-spots",v=>{SET.spotCues=v==="1";saveSet()});bind("#s-ghost",v=>{SET.ghost=v==="1";saveSet()});
   el.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.rec.split(":");const c=CATS.find(x=>x.k===k);openRecorder([{cat:k,sug:+i,text:c.sug[+i]}])});
   el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{const c=clips.find(x=>x.id===b.dataset.play);if(c)playClip(c).catch(()=>toast("Couldn't play that clip"))});
   el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{try{await idb.del(b.dataset.del)}catch(e){}api("/rest/v1/clips?id=eq."+encodeURIComponent(b.dataset.del),{method:"DELETE"}).catch(()=>{});clips=clips.filter(x=>x.id!==b.dataset.del);renderSettings();toast("Line deleted")});
