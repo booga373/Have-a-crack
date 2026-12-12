@@ -1,0 +1,31 @@
+{
+ "date": "2026-12-13",
+ "status": "pending",
+ "items": [
+  {
+   "n": 1,
+   "title": "Gold medal pace on the map",
+   "what": "When you walk a saved route, a gold medal moves along the map at the gold holder's pace, so you can see at a glance whether you're in front or behind.",
+   "where": "Walk this route, then GO, on the Map view (can be switched off in Settings, Walks)",
+   "inspiredBy": "GhostLoop's ghost runs and Strava Live Segments",
+   "commit": "3d9da09bfd3099d2d31bf6798481caf81997dbe2"
+  },
+  {
+   "n": 2,
+   "title": "Share a picture of the walk",
+   "what": "Makes a ready-to-send picture of the walk with its route, kilometres, time, climb and who holds gold, to post in the family chat.",
+   "where": "Any walk's page, at the bottom: 'Share a picture'",
+   "inspiredBy": "Strava's Sticker Stats share cards",
+   "commit": "b447ed908c1a1761f85ba7824faf0ea191b9c97c"
+  },
+  {
+   "n": 3,
+   "title": "Boxing training log",
+   "what": "The boxing timer keeps track of the rounds you finish and shows rounds this week, a day streak and a 14-day chart.",
+   "where": "Boxing timer, under 'Total workout'",
+   "inspiredBy": "RoundBell's training log and Boxing Timer: Round Trainer's workout history",
+   "commit": "c7eadb63e2e1244c83155615c41b2637ea88df3e"
+  }
+ ],
+ "handledReplies": []
+}
