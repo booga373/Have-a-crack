@@ -847,6 +847,7 @@ function renderDetail(w,shared){const st=stats(w);const el=$("#view-detail");con
   ${sp.length>1?`<div class="section"><h3>Splits</h3><div style="overflow-x:auto"><table class="splits"><thead><tr><th>km</th><th>Pace</th><th></th></tr></thead><tbody>${sp.map(s=>`<tr><td class="num">${s.partial?s.km:s.km}</td><td class="num">${fmtPace(s.ms)} /km</td><td><span class="bar" style="width:${Math.round(s.ms/maxMs*120)}px"></span></td></tr>`).join("")}</tbody></table></div></div>`:""}
   <div class="foot-actions">
     <button class="btn" type="button" id="d-share">Share link</button>
+    <button class="btn" type="button" id="d-pic">Share a picture</button>
     <button class="btn" type="button" id="d-gpx">Save GPX</button>
     ${shared?"":`<button class="btn danger" type="button" id="d-del">Delete</button>`}
   </div>`;
@@ -856,6 +857,7 @@ function renderDetail(w,shared){const st=stats(w);const el=$("#view-detail");con
   $("#d-walk").onclick=()=>{follow=w;go("record")};
   $("#d-share").onclick=()=>shareWalks([w]);
   $("#d-gpx").onclick=()=>exportGPX(w);
+  $("#d-pic").onclick=()=>shareWalkPicture(w);
   if(shared)$("#d-keep").onclick=()=>{w.id=uid(w.name);store.walks.push(w);save();sharedPending=null;toast("Added to your walks");go("walk-"+w.id)};
   else $("#d-del").onclick=()=>{$("#confirm-h").textContent=`Delete “${w.name}”?`;openSheet("#sheet-confirm");$("#confirm-yes").onclick=()=>{store.walks=store.walks.filter(x=>x!==w);if(w.synced){store.deletes=store.deletes||[];store.deletes.push(w.id)}save();closeSheets();toast("Walk deleted");go("")}};
   const mapEl=$("#d-map");if(maps.detail){maps.detail.remove();delete maps.detail}
@@ -1112,6 +1114,38 @@ function demoStep(){rec.simT+=5000;rec.demoAt+=7;const c=rec.demoC,P=rec.demoPat
   let i=1;while(i<c.length-1&&c[i]<rec.demoAt)i++;const f=(rec.demoAt-c[i-1])/((c[i]-c[i-1])||1);const a=P[i-1],b=P[i];
   const j=(Math.sin(rec.simT/7000)*1.2e-5);const lat=a[0]+(b[0]-a[0])*f+j,lon=a[1]+(b[1]-a[1])*f-j,ele=a[2]==null?null:a[2]+((b[2]??a[2])-a[2])*f;lastFix=[lat,lon,ele];addPoint(lat,lon,ele,5);
   if(rec.demoAt>=c[c.length-1]&&rec.state==="running"){toast("Demo route finished. Tap STOP to save it.");pausePressed()}}
+
+/* ---------- share a picture (like Strava's stats stickers and share cards): a ready-made image of the route and its numbers,
+   drawn on the phone, to send to the family chat. No map tiles, so it works with no signal. ---------- */
+async function walkPicture(w){const st=stats(w),W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
+  try{await document.fonts.ready}catch(e){}
+  const DF='"Bricolage Grotesque",system-ui,sans-serif',BF='Figtree,system-ui,sans-serif';
+  const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#2f6b3a");bg.addColorStop(1,"#13301b");x.fillStyle=bg;x.fillRect(0,0,W,H);
+  x.strokeStyle="rgba(255,255,255,.07)";x.lineWidth=3;[[300,520,[90,170,250,330]],[820,900,[80,160,240]]].forEach(([cx,cy,rs])=>rs.forEach(r=>{x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.stroke()}));
+  const logo=$(".logo");try{if(logo&&logo.complete&&logo.naturalWidth){x.save();x.beginPath();x.roundRect?x.roundRect(64,64,120,120,30):x.rect(64,64,120,120);x.clip();x.drawImage(logo,64,64,120,120);x.restore()}}catch(e){}
+  x.fillStyle="#fff";x.textBaseline="alphabetic";x.font=`800 56px ${DF}`;x.fillText("Have a Crack",210,122);x.font=`500 32px ${BF}`;x.fillStyle="rgba(255,255,255,.75)";x.fillText("On the farm",212,168);
+  let fs=96;const name=String(w.name||"Walk");x.font=`800 ${fs}px ${DF}`;while(fs>48&&x.measureText(name).width>W-128){fs-=4;x.font=`800 ${fs}px ${DF}`}
+  let nm=name;while(x.measureText(nm+"…").width>W-128&&nm.length>4)nm=nm.slice(0,-1);x.fillStyle="#fff";x.fillText(nm===name?nm:nm+"…",64,300);
+  /* the route, fitted into the middle of the picture */
+  const bx=64,by=350,bw=W-128,bh=620;x.fillStyle="rgba(0,0,0,.18)";x.beginPath();x.roundRect?x.roundRect(bx,by,bw,bh,36):x.rect(bx,by,bw,bh);x.fill();
+  if(w.pts.length>1){const xy=project(w.pts,bw,bh,70).map(p=>[p[0]+bx,p[1]+by]);x.lineJoin=x.lineCap="round";
+    const path=()=>{x.beginPath();xy.forEach((p,i)=>{if(!i||w.pts[i][4])x.moveTo(p[0],p[1]);else x.lineTo(p[0],p[1])})};
+    path();x.strokeStyle="#0b120d";x.lineWidth=22;x.stroke();path();x.strokeStyle="#f5c518";x.lineWidth=12;x.stroke();
+    const dot=(p,c)=>{x.beginPath();x.arc(p[0],p[1],17,0,Math.PI*2);x.fillStyle=c;x.fill();x.lineWidth=6;x.strokeStyle="#fff";x.stroke()};
+    if(!st.loop)dot(xy[xy.length-1],"#d63a2a");dot(xy[0],"#1d9a4a")}
+  /* the numbers */
+  const me=meName(),lb=ladder(w),mine=me?lb.find(r=>r.by.trim().toLowerCase()===me.trim().toLowerCase()):null;
+  const time=mine?[fmtClock(mine.ms),"my best"]:w.dur?[fmtClock(w.dur),"time"]:[fmtMin(st.walkMin),"walking"];
+  const cells=[[fmtKm(st.dist),"km"],time,[st.hasEle?st.gain+" m":"–","climb"]],cw=bw/3;
+  cells.forEach(([v,l],i)=>{const cx=bx+cw*i+cw/2;x.textAlign="center";x.fillStyle="#fff";x.font=`800 76px ${DF}`;x.fillText(v,cx,1080);x.font=`700 28px ${BF}`;x.fillStyle="rgba(255,255,255,.7)";x.fillText(l.toUpperCase(),cx,1124)});
+  x.textAlign="left";x.font=`600 34px ${BF}`;x.fillStyle="#fff";
+  const g=lb[0];let line=g?`🥇 Gold: ${firstName(g.by)} in ${fmtClock(g.ms)}`:w.by?`Walked by ${w.by}`:"";if(line){while(x.measureText(line).width>bw&&line.length>8)line=line.slice(0,-2)+"…";x.fillText(line,bx,1210)}
+  x.font=`500 28px ${BF}`;x.fillStyle="rgba(255,255,255,.65)";x.fillText(`${DIFF[st.diff]}${st.loop?" · Loop":""} · Have a crack at it!`,bx,1262);
+  return new Promise(res=>cv.toBlob(b=>res(b),"image/jpeg",.9))}
+async function shareWalkPicture(w){let blob;try{blob=await walkPicture(w)}catch(e){blob=null}if(!blob){toast("Couldn't make the picture on this phone.");return}
+  const filename=(w.name||"walk").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")+".jpg";
+  try{const f=new File([blob],filename,{type:"image/jpeg"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:`${w.name} on the farm. Have a crack at it!`});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const url=URL.createObjectURL(blob);openPhoto(url,"Press and hold the picture to save or share it.");setTimeout(()=>URL.revokeObjectURL(url),120000)}
 
 /* ---------- GPX ---------- */
 function toGPX(w){const t=v=>v?`<time>${new Date(v).toISOString()}</time>`:"";
