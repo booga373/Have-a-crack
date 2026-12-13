@@ -725,6 +725,7 @@ button{cursor:pointer}
 .vs-gold{display:flex;align-items:center;justify-content:center;gap:8px;margin:-2px 0 10px;font-weight:600;font-size:.95rem;text-align:center}
 .vs-gold b{font-variant-numeric:tabular-nums}.vs-gold.ahead b{color:var(--go)}.vs-gold.behind b{color:var(--stop)}
 .next-turn{display:flex;align-items:center;justify-content:center;gap:10px;margin:-2px 0 10px;padding:8px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-weight:600;font-size:1rem;text-align:center}
+.ghost-dot{width:32px;height:32px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 3px #f5c518,0 2px 8px rgba(0,0,0,.35)}.ghost-dot svg{margin-top:-3px}
 .next-turn svg{flex:none;color:var(--accent);transition:transform .3s}.next-turn b{font-variant-numeric:tabular-nums}
 .awake-tip{margin:10px 0 0;text-align:center;font-size:.8rem;color:var(--muted)}
 .extras{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -752,6 +753,7 @@ button{cursor:pointer}
 .pips i{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;opacity:.5}
 .pips i.done{background:currentColor;opacity:.9}.pips i.now{opacity:1;transform:scale(1.25)}
 .box-next{color:inherit;opacity:.8;font-size:.95rem;min-height:1.4em}
+.box-log{margin:14px 0 0;padding:12px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}.box-log p{margin:0;font-size:.92rem}.box-log .bars{display:flex;align-items:flex-end;gap:4px;height:46px;margin:10px 0 2px}.box-log .bars i{flex:1;min-height:3px;border-radius:3px 3px 0 0;background:var(--line)}.box-log .bars i.on{background:var(--stop)}.box-log small{display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem}
 .combo-set{margin:14px 0 0;text-align:center}.combo-set .pickchips{justify-content:center;margin:6px 0 0}.combo-set small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
 .plan-set{margin:14px 0 0;text-align:center}.plan-set .pickchips{justify-content:center;margin:6px 0 0}.plan-set textarea{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2);min-height:96px;resize:vertical}.plan-set small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
 .box-focus{font-family:var(--f-display);font-weight:800;font-size:clamp(1.1rem,5vw,1.5rem);line-height:1.15;max-width:22ch;text-wrap:balance}.box-focus small{display:block;font-family:var(--f-body);font-size:.78rem;font-weight:700;opacity:.85;letter-spacing:.08em;text-transform:uppercase}
@@ -1056,6 +1058,7 @@ button{cursor:pointer}
           <div class="stepper"><span class="label">Get ready</span><div><button type="button" data-s="prep" data-d="-5" aria-label="Less get-ready time">−</button><b id="v-prep" class="num">0:10</b><button type="button" data-s="prep" data-d="5" aria-label="More get-ready time">+</button></div></div>
         </div>
         <p class="box-total">Total workout <b id="v-total" class="num">23:00</b></p>
+        <div class="box-log" id="box-log"></div>
         <div class="combo-set"><span class="label">Call out punch combos during rounds</span><div class="pickchips" id="combo-pick" role="group" aria-label="Punch combos"></div><small>1 jab · 2 cross · 3 lead hook · 4 rear hook · 5 lead uppercut · 6 rear uppercut</small></div>
         <div class="plan-set"><span class="label">Round plan: a focus for each round</span><div class="pickchips" id="plan-pick" role="group" aria-label="Round plan"></div><div id="plan-own" hidden><textarea id="plan-text" maxlength="600" aria-label="Your round plan, one focus per line" placeholder="One per line, round 1 first. e.g.&#10;Jab only&#10;Body shots&#10;Everything you've got"></textarea></div><small id="plan-preview"></small></div>
         <p style="text-align:center;margin:10px 0 0"><button class="btn small" type="button" id="box-test">Hear the coach</button> <a class="btn small" href="#settings">Record coach voice</a></p>
@@ -1423,6 +1426,7 @@ function renderDetail(w,shared){const st=stats(w);const el=$("#view-detail");con
   ${sp.length>1?`<div class="section"><h3>Splits</h3><div style="overflow-x:auto"><table class="splits"><thead><tr><th>km</th><th>Pace</th><th></th></tr></thead><tbody>${sp.map(s=>`<tr><td class="num">${s.partial?s.km:s.km}</td><td class="num">${fmtPace(s.ms)} /km</td><td><span class="bar" style="width:${Math.round(s.ms/maxMs*120)}px"></span></td></tr>`).join("")}</tbody></table></div></div>`:""}
   <div class="foot-actions">
     <button class="btn" type="button" id="d-share">Share link</button>
+    <button class="btn" type="button" id="d-pic">Share a picture</button>
     <button class="btn" type="button" id="d-gpx">Save GPX</button>
     ${shared?"":`<button class="btn danger" type="button" id="d-del">Delete</button>`}
   </div>`;
@@ -1432,6 +1436,7 @@ function renderDetail(w,shared){const st=stats(w);const el=$("#view-detail");con
   $("#d-walk").onclick=()=>{follow=w;go("record")};
   $("#d-share").onclick=()=>shareWalks([w]);
   $("#d-gpx").onclick=()=>exportGPX(w);
+  $("#d-pic").onclick=()=>shareWalkPicture(w);
   if(shared)$("#d-keep").onclick=()=>{w.id=uid(w.name);store.walks.push(w);save();sharedPending=null;toast("Added to your walks");go("walk-"+w.id)};
   else $("#d-del").onclick=()=>{$("#confirm-h").textContent=`Delete “${w.name}”?`;openSheet("#sheet-confirm");$("#confirm-yes").onclick=()=>{store.walks=store.walks.filter(x=>x!==w);if(w.synced){store.deletes=store.deletes||[];store.deletes.push(w.id)}save();closeSheets();toast("Walk deleted");go("")}};
   const mapEl=$("#d-map");if(maps.detail){maps.detail.remove();delete maps.detail}
@@ -1446,7 +1451,7 @@ function openRecord(){if(!rec||rec.state==="idle"||rec.state==="stopped")rec=new
   $("#rec-title").textContent=follow?follow.name:"New walk";
   $("#follow-bar").hidden=!follow;$("#r-left-l").textContent=follow?"min to go":"spots";
   const m=makeMap($("#rec-map"),"rec");
-  if(m){m._over.clearLayers();rec.offLine=null;setTimeout(()=>m.invalidateSize(),60);if(follow){drawRoute(m,follow,stats(follow),{faint:true})}else m.setView([-37.15,145.34],15);
+  if(m){m._over.clearLayers();rec.offLine=null;rec.ghost=null;setTimeout(()=>m.invalidateSize(),60);if(follow){drawRoute(m,follow,stats(follow),{faint:true})}else m.setView([-37.15,145.34],15);
     trackLine=L.polyline([],{color:getCss("--route"),weight:6,lineJoin:"round"}).addTo(m._over);meMarker=null;redrawTrack();
     rec.pins.forEach(pin=>L.circleMarker([pin.lat,pin.lon],{radius:7,color:"#fff",weight:2.5,fillColor:getCss("--pin"),fillOpacity:1}).addTo(m._over).bindTooltip(esc(pin.label),{permanent:true,direction:"top",offset:[0,-6],className:"spot-tip"}).bindPopup(pinPopup(pin)))}
   else{$("#rec-map").innerHTML=""}
@@ -1477,8 +1482,8 @@ function updateUI(){if(!rec)return;const s=rec.state;
   const el=elapsed();$("#r-clock").textContent=fmtClock(el);$("#r-dist").textContent=(rec.dist/1000).toFixed(2);
   $("#r-pace").textContent=rec.dist>50?fmtPace(el/(rec.dist/1000)):"–";$("#r-climb").textContent=climb(rec.pts).gain;
   if(follow){const fs=followStats();const rp=routePos();const frac=rp?rp.frac:0;
-    $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp);if(!turnTick(rp))spotTick(rp)}
-  else{$("#vs-gold").hidden=true;$("#next-turn").hidden=true;$("#r-left").textContent=rec.pins.length}
+    $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp);ghostTick();if(!turnTick(rp))spotTick(rp)}
+  else{ghostTick();$("#vs-gold").hidden=true;$("#next-turn").hidden=true;$("#r-left").textContent=rec.pins.length}
   if(s!=="running")$("#off-route").hidden=true}
 /* race the gold medal: compares your time so far with the gold holder's pace over the same distance (Strava Live Segments style) */
 function goldGap(rp){if(!follow||!rp||rp.frac<.03||rec.state==="idle")return null;if(rec.goldFor!==follow){rec.gold=ladder(follow)[0]||null;rec.goldFor=follow}const g=rec.gold;if(!g)return null;
@@ -1490,6 +1495,18 @@ function paintGold(rp){const el=$("#vs-gold"),g=goldGap(rp);if(!g){el.hidden=tru
   el.innerHTML=medalSvg(1,22)+(near?`<span>Right on ${goldWho(g)} gold pace</span>`:`<span><b>${gapTxt(g.diff)} ${g.diff<0?"ahead of":"behind"}</b> ${goldWho(g)} gold pace</span>`)}
 function spokenGap(rp){const g=goldGap(rp);if(!g)return"";const who=g.mine?"your own record":firstName(g.who)+"'s gold medal pace";if(Math.abs(g.diff)<5000)return` You're right on ${who}.`;
   const s=Math.round(Math.abs(g.diff)/1000),t=s<60?s+(s===1?" second":" seconds"):spokenTime(s*1000);return` You're ${t} ${g.diff<0?"ahead of":"behind"} ${who}.`}
+/* gold ghost on the map (like GhostLoop's ghost runs and Strava Live Segments): a gold medal moves along the route at the
+   gold holder's average pace, so you can see whether you're in front or behind. Nothing is stored; it uses the ladder's best time. */
+if(SET.ghost==null)SET.ghost=true;
+function ghostTick(){const m=maps.rec;if(!rec||!m||!window.L)return;let g=null;
+  if(follow&&SET.ghost&&rec.state!=="idle"&&rec.state!=="stopped"){if(rec.goldFor!==follow){rec.gold=ladder(follow)[0]||null;rec.goldFor=follow}g=rec.gold}
+  if(!g||!(g.ms>0)||follow.pts.length<2){if(rec.ghost){m._over.removeLayer(rec.ghost);rec.ghost=null}return}
+  const fs=followStats(),P=follow.pts,c=fs.c,d=Math.min(1,elapsed()/g.ms)*fs.dist;let i=1;while(i<c.length-1&&c[i]<d)i++;
+  const f=Math.max(0,Math.min(1,(d-c[i-1])/((c[i]-c[i-1])||1))),ll=[P[i-1][0]+(P[i][0]-P[i-1][0])*f,P[i-1][1]+(P[i][1]-P[i-1][1])*f];
+  if(rec.ghost){rec.ghost.setLatLng(ll);return}
+  const me=meName(),mine=!!me&&me.trim().toLowerCase()===g.by.trim().toLowerCase();
+  rec.ghost=L.marker(ll,{icon:L.divIcon({className:"",html:`<div class="ghost-dot">${medalSvg(1,26)}</div>`,iconSize:[32,32],iconAnchor:[16,16]}),interactive:false,zIndexOffset:400}).addTo(m._over)
+    .bindTooltip(mine?"Your record pace":esc(firstName(g.by))+"\u2019s gold pace",{permanent:true,direction:"right",offset:[14,0],className:"spot-tip"})}
 /* where am I on the route I'm following? Measures to the line between route points (not just the points),
    and on loops or out-and-backs picks the stretch that matches how far I've walked, so the start of a loop isn't mistaken for the finish */
 function followStats(){if(!rec.fs||rec.fsFor!==follow){rec.fs=stats(follow);rec.fsFor=follow}return rec.fs}
@@ -1677,6 +1694,38 @@ function demoStep(){rec.simT+=5000;rec.demoAt+=7;const c=rec.demoC,P=rec.demoPat
   const j=(Math.sin(rec.simT/7000)*1.2e-5);const lat=a[0]+(b[0]-a[0])*f+j,lon=a[1]+(b[1]-a[1])*f-j,ele=a[2]==null?null:a[2]+((b[2]??a[2])-a[2])*f;lastFix=[lat,lon,ele];addPoint(lat,lon,ele,5);
   if(rec.demoAt>=c[c.length-1]&&rec.state==="running"){toast("Demo route finished. Tap STOP to save it.");pausePressed()}}
 
+/* ---------- share a picture (like Strava's stats stickers and share cards): a ready-made image of the route and its numbers,
+   drawn on the phone, to send to the family chat. No map tiles, so it works with no signal. ---------- */
+async function walkPicture(w){const st=stats(w),W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
+  try{await document.fonts.ready}catch(e){}
+  const DF='"Bricolage Grotesque",system-ui,sans-serif',BF='Figtree,system-ui,sans-serif';
+  const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#2f6b3a");bg.addColorStop(1,"#13301b");x.fillStyle=bg;x.fillRect(0,0,W,H);
+  x.strokeStyle="rgba(255,255,255,.07)";x.lineWidth=3;[[300,520,[90,170,250,330]],[820,900,[80,160,240]]].forEach(([cx,cy,rs])=>rs.forEach(r=>{x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.stroke()}));
+  const logo=$(".logo");try{if(logo&&logo.complete&&logo.naturalWidth){x.save();x.beginPath();x.roundRect?x.roundRect(64,64,120,120,30):x.rect(64,64,120,120);x.clip();x.drawImage(logo,64,64,120,120);x.restore()}}catch(e){}
+  x.fillStyle="#fff";x.textBaseline="alphabetic";x.font=`800 56px ${DF}`;x.fillText("Have a Crack",210,122);x.font=`500 32px ${BF}`;x.fillStyle="rgba(255,255,255,.75)";x.fillText("On the farm",212,168);
+  let fs=96;const name=String(w.name||"Walk");x.font=`800 ${fs}px ${DF}`;while(fs>48&&x.measureText(name).width>W-128){fs-=4;x.font=`800 ${fs}px ${DF}`}
+  let nm=name;while(x.measureText(nm+"…").width>W-128&&nm.length>4)nm=nm.slice(0,-1);x.fillStyle="#fff";x.fillText(nm===name?nm:nm+"…",64,300);
+  /* the route, fitted into the middle of the picture */
+  const bx=64,by=350,bw=W-128,bh=620;x.fillStyle="rgba(0,0,0,.18)";x.beginPath();x.roundRect?x.roundRect(bx,by,bw,bh,36):x.rect(bx,by,bw,bh);x.fill();
+  if(w.pts.length>1){const xy=project(w.pts,bw,bh,70).map(p=>[p[0]+bx,p[1]+by]);x.lineJoin=x.lineCap="round";
+    const path=()=>{x.beginPath();xy.forEach((p,i)=>{if(!i||w.pts[i][4])x.moveTo(p[0],p[1]);else x.lineTo(p[0],p[1])})};
+    path();x.strokeStyle="#0b120d";x.lineWidth=22;x.stroke();path();x.strokeStyle="#f5c518";x.lineWidth=12;x.stroke();
+    const dot=(p,c)=>{x.beginPath();x.arc(p[0],p[1],17,0,Math.PI*2);x.fillStyle=c;x.fill();x.lineWidth=6;x.strokeStyle="#fff";x.stroke()};
+    if(!st.loop)dot(xy[xy.length-1],"#d63a2a");dot(xy[0],"#1d9a4a")}
+  /* the numbers */
+  const me=meName(),lb=ladder(w),mine=me?lb.find(r=>r.by.trim().toLowerCase()===me.trim().toLowerCase()):null;
+  const time=mine?[fmtClock(mine.ms),"my best"]:w.dur?[fmtClock(w.dur),"time"]:[fmtMin(st.walkMin),"walking"];
+  const cells=[[fmtKm(st.dist),"km"],time,[st.hasEle?st.gain+" m":"–","climb"]],cw=bw/3;
+  cells.forEach(([v,l],i)=>{const cx=bx+cw*i+cw/2;x.textAlign="center";x.fillStyle="#fff";x.font=`800 76px ${DF}`;x.fillText(v,cx,1080);x.font=`700 28px ${BF}`;x.fillStyle="rgba(255,255,255,.7)";x.fillText(l.toUpperCase(),cx,1124)});
+  x.textAlign="left";x.font=`600 34px ${BF}`;x.fillStyle="#fff";
+  const g=lb[0];let line=g?`🥇 Gold: ${firstName(g.by)} in ${fmtClock(g.ms)}`:w.by?`Walked by ${w.by}`:"";if(line){while(x.measureText(line).width>bw&&line.length>8)line=line.slice(0,-2)+"…";x.fillText(line,bx,1210)}
+  x.font=`500 28px ${BF}`;x.fillStyle="rgba(255,255,255,.65)";x.fillText(`${DIFF[st.diff]}${st.loop?" · Loop":""} · Have a crack at it!`,bx,1262);
+  return new Promise(res=>cv.toBlob(b=>res(b),"image/jpeg",.9))}
+async function shareWalkPicture(w){let blob;try{blob=await walkPicture(w)}catch(e){blob=null}if(!blob){toast("Couldn't make the picture on this phone.");return}
+  const filename=(w.name||"walk").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")+".jpg";
+  try{const f=new File([blob],filename,{type:"image/jpeg"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:`${w.name} on the farm. Have a crack at it!`});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const url=URL.createObjectURL(blob);openPhoto(url,"Press and hold the picture to save or share it.");setTimeout(()=>URL.revokeObjectURL(url),120000)}
+
 /* ---------- GPX ---------- */
 function toGPX(w){const t=v=>v?`<time>${new Date(v).toISOString()}</time>`:"";
   return`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Have a Crack" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(w.name)}</name>${w.desc?`<desc>${esc(w.desc)}</desc>`:""}</metadata>\n${(w.pins||[]).map(p=>`<wpt lat="${p.lat}" lon="${p.lon}"><name>${esc(p.label)}</name>${p.note?`<desc>${esc(p.note)}</desc>`:""}</wpt>`).join("\n")}\n<trk><name>${esc(w.name)}</name><trkseg>\n${w.pts.map((p,i)=>(p[4]&&i?"</trkseg><trkseg>\n":"")+`<trkpt lat="${p[0]}" lon="${p[1]}">${p[2]!=null?`<ele>${p[2]}</ele>`:""}${t(p[3])}</trkpt>`).join("\n")}\n</trkseg></trk>\n</gpx>\n`}
@@ -1801,6 +1850,7 @@ function renderSettings(){const el=$("#view-settings");const ic={play:'<svg widt
     <div class="set-row"><span class="label">Voice update every time</span>${chipRow("s-vmin",MIN_OPTS,voice.min)}</div>
     <div class="set-row"><span class="label">Directions when walking a saved route</span>${chipRow("s-turns",[["1","Say the turns"],["0","Off"]],SET.turns?1:0)}</div>
     <div class="set-row"><span class="label">Read out spots coming up on a saved route</span>${chipRow("s-spots",[["1","Read them out"],["0","Off"]],SET.spotCues?1:0)}</div>
+    <div class="set-row"><span class="label">Show the gold medal pace on the map when walking a saved route</span>${chipRow("s-ghost",[["1","Show it"],["0","Off"]],SET.ghost?1:0)}</div>
     <div class="set-row"><span class="label">Map style</span>${chipRow("s-map",[["sat","Satellite"],["map","Street map"]],tileMode)}</div>
   </section>
   <div class="foot-actions"><a class="btn" href="#">Done</a></div>`;
@@ -1811,7 +1861,7 @@ function renderSettings(){const el=$("#view-settings");const ic={play:'<svg widt
   whoPick($("#s-me"),meName(),p=>{SET.me=p.id;saveSet();try{localStorage.setItem("walkies.by",p.name)}catch(e){}toast("Hi "+firstName(p.name)+"!");renderSettings()},true);
   if($("#s-me-edit"))$("#s-me-edit").onclick=()=>openPerson(store.people.find(p=>p.id===SET.me));
   el.querySelectorAll("[data-recall]").forEach(b=>b.onclick=()=>openRecorder(todoList(b.dataset.recall)));
-  bind("#s-stats",v=>{SET.stats=v==="1";saveSet()});bind("#s-turns",v=>{SET.turns=v==="1";saveSet()});bind("#s-spots",v=>{SET.spotCues=v==="1";saveSet()});
+  bind("#s-stats",v=>{SET.stats=v==="1";saveSet()});bind("#s-turns",v=>{SET.turns=v==="1";saveSet()});bind("#s-spots",v=>{SET.spotCues=v==="1";saveSet()});bind("#s-ghost",v=>{SET.ghost=v==="1";saveSet()});
   el.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.rec.split(":");const c=CATS.find(x=>x.k===k);openRecorder([{cat:k,sug:+i,text:c.sug[+i]}])});
   el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{const c=clips.find(x=>x.id===b.dataset.play);if(c)playClip(c).catch(()=>toast("Couldn't play that clip"))});
   el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{try{await idb.del(b.dataset.del)}catch(e){}api("/rest/v1/clips?id=eq."+encodeURIComponent(b.dataset.del),{method:"DELETE"}).catch(()=>{});clips=clips.filter(x=>x.id!==b.dataset.del);renderSettings();toast("Line deleted")});
@@ -1858,7 +1908,20 @@ function startPhase(ph,base,quiet){bt.phase=ph;bt.warned=false;bt.mid=false;bt.l
 function nextPhase(q){const b=bt.endsAt;if(bt.phase==="prep")return startPhase("work",b,q);
   if(bt.phase==="work"){if(bt.round>=box.rounds){finishBox();return}if(box.rest>0)return startPhase("rest",b,q);bt.round++;return startPhase("work",b,q)}
   if(bt.phase==="rest"){bt.round++;return startPhase("work",b,q)}}
-function finishBox(){clearResume();bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+function finishBox(){logBox(box.rounds);clearResume();bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+/* training log (like RoundBell's training log and Round Trainer's workout history): every finished workout, or the rounds done
+   before STOP, is noted on this phone. Shows rounds this week, a day streak and the last 14 days under the timer settings. */
+const BOXLOG_KEY="hac.boxlog";
+function boxLog(){try{const a=JSON.parse(localStorage.getItem(BOXLOG_KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+function logBox(rounds){if(!(rounds>0))return;const a=boxLog();a.push({at:Date.now(),rounds,secs:rounds*box.round});try{localStorage.setItem(BOXLOG_KEY,JSON.stringify(a.slice(-500)))}catch(e){}renderBoxLog()}
+function renderBoxLog(){const el=$("#box-log");if(!el)return;const a=boxLog(),day=t=>new Date(t).toLocaleDateString("en-CA");
+  if(!a.length){el.innerHTML=`<p><strong>Your training</strong><br><span style="color:var(--muted)">Finish a round and it shows up here, with your rounds this week and your day streak.</span></p>`;return}
+  const days=new Map();a.forEach(e=>days.set(day(e.at),(days.get(day(e.at))||0)+e.rounds));
+  let d=new Date();if(!days.has(day(d)))d.setDate(d.getDate()-1);let streak=0;while(days.has(day(d))){streak++;d.setDate(d.getDate()-1)}
+  const wk=a.filter(e=>Date.now()-e.at<7*864e5).reduce((s,e)=>s+e.rounds,0),mins=a.reduce((s,e)=>s+e.secs,0)/60;
+  const last=[];for(let k=13;k>=0;k--){const t=new Date();t.setDate(t.getDate()-k);last.push(days.get(day(t))||0)}const mx=Math.max(1,...last);
+  el.innerHTML=`<p><strong>Your training</strong> · <b class="num">${wk}</b> ${wk===1?"round":"rounds"} this week · <b class="num">${streak}</b> day streak · <b class="num">${mins<1?Math.round(mins*60)+" s":fmtMin(mins)}</b> of rounds all up</p>
+  <div class="bars" role="img" aria-label="Rounds each day for the last 14 days">${last.map(n=>`<i class="${n?"on":""}" style="height:${n?Math.max(12,Math.round(n/mx*100)):6}%" title="${n} rounds"></i>`).join("")}</div><small><span>2 weeks ago</span><span>Today</span></small>`}
 /* round plan (like the round plans in Boxing Timer: Round Trainer and a coach's notes on the pads): a focus for each round,
    said after "Come on, have a crack!" and shown big under the clock. Pick a ready-made plan or write your own, one line per round. */
 const PLANS={technique:{t:"Technique",list:["Jab only. Make it snappy","One-two, hands straight back to your chin","Footwork. In and out, circle left and right","Double jab, then the cross","Hook off the jab","Mix it up. Everything you've learned"]},
@@ -1917,10 +1980,10 @@ $("#x-go").addEventListener("click",()=>{audio();
   stayAwake(true);lockScreenInfo();
   if(!bTick)bTick=setInterval(boxTick,100);paintBox()});
 $("#x-pause").addEventListener("click",()=>{bt.remaining=bt.endsAt-pnow();bt.state="paused";saveResume();coach([rndClip("pause")],pick(["Take a moment. We go again when you're ready.","Paused. Catch your breath."]));paintBox()});
-$("#x-stop").addEventListener("click",()=>{clearResume();clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
+$("#x-stop").addEventListener("click",()=>{clearResume();clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;if(was.state==="running"||was.state==="paused")logBox(was.phase==="rest"?was.round:was.round-1);bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
 $("#box-close").addEventListener("click",()=>{if(bt.state==="running"||bt.state==="paused"){toast("Tap STOP to end the workout first");return}bt={state:"idle",phase:"prep",round:1};go("")});
 $("#box-test").addEventListener("click",()=>{audio();bell(1);setTimeout(()=>coach([roundClip(1),rndClip("start")],"Round 1! Come on, have a crack!"),650)});
-function openBox(){renderBox();renderCombos();renderPlan();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
+function openBox(){renderBoxLog();renderBox();renderCombos();renderPlan();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
 
 /* ---------- meditate ---------- */
 const MED={
@@ -2149,7 +2212,7 @@ document.querySelectorAll(".map-toggle").forEach(b=>b.textContent=tileMode==="sa
 route();
 idb.all().catch(()=>{}).then(()=>setTimeout(sync,400));
 /* auto-update: GitHub lets phones keep an old copy for ~10 minutes, so check for a newer build and reload when it's safe */
-const BUILD="20261206183349";
+const BUILD="20261214054449";
 async function checkUpdate(){if(IN_CLAUDE||BUILD==="BUILD_ID")return;try{const t=await(await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD){const busy=(rec&&(rec.state==="running"||rec.state==="paused"))||bt.state==="running"||bt.state==="paused"||!$("#sheet-save").hidden||!$("#sheet-rec").hidden;
     if(busy){setTimeout(checkUpdate,60000);return}toast("Updating Have a Crack…");setTimeout(()=>location.reload(),800)}}catch(e){}}
