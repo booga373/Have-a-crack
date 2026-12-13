@@ -1,5 +1,10 @@
 # Changelog
 
+## 14 Dec 2026
+- Gold medal pace on the map: when you walk a saved route, a gold medal moves along the map at the gold holder's pace so you can see if you're in front or behind; can be switched off in Settings, Walks (inspired by GhostLoop's ghost runs and Strava Live Segments).
+- Share a picture of the walk: a ready-to-send picture with the route, kilometres, time, climb and who holds gold, from the bottom of any walk's page (inspired by Strava's Sticker Stats share cards).
+- Boxing training log: the boxing timer keeps track of finished rounds and shows rounds this week, a day streak and a 14-day chart under 'Total workout' (inspired by RoundBell's training log and Boxing Timer: Round Trainer's workout history).
+
 ## 6 Dec 2026
 - Carry on after the app closes: if the phone closes or reloads the app mid-walk or mid-workout, the home screen offers to pick up where you left off (inspired by Strava's recording recovery and Boxing Timer: Round Trainer).
 - Round plan for the boxing timer: pick Technique, Power or Defence (or write your own) and each round gets one thing to work on, said after "Come on, have a crack!" and shown under the clock (inspired by Boxing Timer: Round Trainer's round plans and Voice Corner).
