@@ -307,6 +307,7 @@ button{cursor:pointer}
 .desc{white-space:pre-wrap;margin:0;max-width:65ch}
 .daylight{display:flex;align-items:flex-start;gap:10px;margin:12px 0 0;padding:10px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:.92rem}
 .daylight svg{flex:none;margin-top:2px;color:#e0900a}.daylight.dark{border-color:var(--mod)}
+.offline-map{align-items:center}.offline-map svg{color:var(--accent)}.offline-map span{flex:1}.offline-map .btn{flex:none}
 .spots{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .spots li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--pin);flex:none;box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--pin)}
@@ -743,11 +744,54 @@ let tileMode="sat";try{tileMode=localStorage.getItem("walkies.tiles")||"sat"}cat
 const maps={};
 function makeMap(el,key){if(!window.L)return null;if(maps[key])return maps[key];
   const m=L.map(el,{zoomControl:false,attributionControl:true});L.control.zoom({position:"bottomright"}).addTo(m);
-  m._tl=L.tileLayer(TILES[tileMode][0],{maxZoom:19,attribution:TILES[tileMode][1]}).addTo(m);m._over=L.layerGroup().addTo(m);maps[key]=m;return m}
+  m._tl=tileLayerFor(tileMode).addTo(m);m._over=L.layerGroup().addTo(m);maps[key]=m;return m}
 function setTiles(mode){tileMode=mode;try{localStorage.setItem("walkies.tiles",mode)}catch(e){}
-  Object.values(maps).forEach(m=>{m.removeLayer(m._tl);m._tl=L.tileLayer(TILES[mode][0],{maxZoom:19,attribution:TILES[mode][1]}).addTo(m);m._tl.bringToBack()});
+  Object.values(maps).forEach(m=>{m.removeLayer(m._tl);m._tl=tileLayerFor(mode).addTo(m);m._tl.bringToBack()});if(offW&&$("#d-offline"))paintOffline();
   document.querySelectorAll(".map-toggle").forEach(b=>b.textContent=mode==="sat"?"Map view":"Satellite")}
 document.addEventListener("click",e=>{const b=e.target.closest(".map-toggle");if(b&&window.L)setTiles(tileMode==="sat"?"map":"sat")});
+/* ---------- map for no signal (like AllTrails+, Gaia GPS and OS Maps offline maps): a walk's page can keep the map around the
+   route on this phone (Cache API, its own "hac-tiles-v1" cache; nothing in localStorage or IndexedDB). Every map in the app looks
+   there first, so the saved map shows in the far paddocks with no reception. Zoomed in past what was saved, the closest saved
+   tile is enlarged instead of a grey square. Kept small and polite: at most 250 tiles per walk and map style. ---------- */
+const TILE_CACHE="hac-tiles-v1",OFF_MAX=250;let offW=null;
+const canCacheTiles=()=>{try{return"caches"in window&&window.isSecureContext&&!!window.fetch}catch(e){return false}};
+const tileUrl=(mode,z,x,y)=>TILES[mode][0].replace("{z}",z).replace("{x}",x).replace("{y}",y);
+async function cachedTile(url){try{const c=await caches.open(TILE_CACHE),r=await c.match(url);if(!r)return null;const b=await r.blob();return b&&b.size?b:null}catch(e){return null}}
+async function parentTile(mode,c){for(let d=1;d<=4&&c.z-d>=0;d++){const px=c.x>>d,py=c.y>>d,b=await cachedTile(tileUrl(mode,c.z-d,px,py));if(!b)continue;
+    try{const bm=await createImageBitmap(b),sub=256>>d,cv=document.createElement("canvas");cv.width=cv.height=256;const x=cv.getContext("2d");x.imageSmoothingQuality="high";
+      x.drawImage(bm,(c.x-(px<<d))*sub,(c.y-(py<<d))*sub,sub,sub,0,0,256,256);return cv.toDataURL("image/jpeg",.88)}catch(e){return null}}return null}
+function tileLayerFor(mode){const o={maxZoom:19,attribution:TILES[mode][1]};if(!canCacheTiles())return L.tileLayer(TILES[mode][0],o);
+  const Lay=L.TileLayer.extend({createTile(c,done){const img=document.createElement("img");img.alt="";img.setAttribute("role","presentation");const url=this.getTileUrl(c);let fell=false;
+      const ok=()=>done(null,img),fail=()=>{if(fell){done(new Error("no tile"),img);return}fell=true;parentTile(mode,c).then(src=>{if(src){img.onerror=()=>done(new Error("no tile"),img);img.onload=ok;img.src=src}else done(new Error("no tile"),img)})};
+      img.onload=ok;img.onerror=fail;
+      cachedTile(url).then(b=>{if(b){const u=URL.createObjectURL(b);img.onload=()=>{setTimeout(()=>URL.revokeObjectURL(u),1000);ok()};img.src=u}else img.src=url});return img}});
+  return new Lay(TILES[mode][0],o)}
+function walkTiles(w,mode){const la=w.pts.map(p=>p[0]),lo=w.pts.map(p=>p[1]);if(!la.length)return[];const mid=(Math.min(...la)+Math.max(...la))/2,pad=250/111320,padLo=pad/Math.max(.2,Math.cos(mid*Math.PI/180));
+  const n=Math.min(85,Math.max(...la)+pad),s=Math.max(-85,Math.min(...la)-pad),wl=Math.min(...lo)-padLo,el=Math.max(...lo)+padLo;
+  const tx=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z))),ty=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
+  let out=[],z=13;for(;z<=17;z++){const lev=[];for(let x=tx(wl,z);x<=tx(el,z);x++)for(let y=ty(n,z);y<=ty(s,z);y++)lev.push(tileUrl(mode,z,x,y));if(out.length+lev.length>OFF_MAX&&z>14)break;out=out.concat(lev)}
+  /* a long walk: the closer zoom levels only keep a strip either side of the track */
+  for(;z<=17&&out.length<OFF_MAX;z++){const lev=new Set();w.pts.forEach(p=>{const x=tx(p[1],z),y=ty(p[0],z);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)lev.add(tileUrl(mode,z,x+i,y+j))});if(out.length+lev.size>OFF_MAX)break;out=out.concat([...lev])}
+  return out.slice(0,OFF_MAX)}
+const offKey=(mode,w)=>`https://have-a-crack.local/saved-map/${mode}/${encodeURIComponent(w.id||w.name)}`;
+async function offSaved(w,mode){try{const c=await caches.open(TILE_CACHE),r=await c.match(offKey(mode,w));return r?await r.json():null}catch(e){return null}}
+async function saveOffline(w,mode,onStep){const c=await caches.open(TILE_CACHE),list=walkTiles(w,mode);let done=0,bad=0,i=0;
+  const one=async url=>{try{if(!(await c.match(url))){const r=await fetch(url,{mode:"cors",credentials:"omit"});if(!r.ok)throw 0;await c.put(url,r)}}catch(e){bad++}done++;onStep(done/list.length)};
+  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));
+  const okFrac=list.length?(list.length-bad)/list.length:0;if(okFrac>=.9)await c.put(offKey(mode,w),new Response(JSON.stringify({n:list.length-bad,at:Date.now()}),{headers:{"Content-Type":"application/json"}}));return okFrac}
+async function removeOffline(w,mode){const c=await caches.open(TILE_CACHE);await c.delete(offKey(mode,w));const keep=new Set();
+  for(const r of await c.keys()){const m=r.url.match(/\/saved-map\/(\w+)\/(.+)$/);if(!m||m[1]!==mode)continue;const id=decodeURIComponent(m[2]),o=store.walks.find(x=>(x.id||x.name)===id);if(o)walkTiles(o,mode).forEach(u=>keep.add(u))}
+  await Promise.all(walkTiles(w,mode).filter(u=>!keep.has(u)).map(u=>c.delete(u)))}
+async function paintOffline(){const el=$("#d-offline"),w=offW;if(!el||!w)return;if(!canCacheTiles()||!w.pts.length){el.hidden=true;return}
+  const mode=tileMode,style=mode==="sat"?"satellite":"street",saved=await offSaved(w,mode);if(offW!==w||mode!==tileMode)return;el.hidden=false;
+  if(saved){el.innerHTML=`${OFF_SVG}<span><strong>Map saved on this phone</strong><br>The ${style} map for this walk works with no signal.</span><button class="btn small" type="button" id="d-off-rm">Remove</button>`;
+    $("#d-off-rm").onclick=async()=>{$("#d-off-rm").disabled=true;try{await removeOffline(w,mode);toast("Saved map removed")}catch(e){toast("Couldn't remove it this time")}paintOffline()};return}
+  const n=walkTiles(w,mode).length,mb=Math.max(1,Math.round(n*(mode==="sat"?.025:.015)));
+  el.innerHTML=`${OFF_SVG}<span><strong>No signal out there?</strong><br>Save the ${style} map for this walk on your phone first (about ${mb} MB).</span><button class="btn small primary" type="button" id="d-off-save">Save map</button>`;
+  $("#d-off-save").onclick=async()=>{const b=$("#d-off-save");b.disabled=true;b.textContent="Saving… 0%";let f=0;
+    try{f=await saveOffline(w,mode,p=>{if(b.isConnected)b.textContent=`Saving… ${Math.round(p*100)}%`})}catch(e){f=0}
+    toast(f>=.9?"Map saved. It'll show even with no signal.":"Couldn't save the map. Try again where the signal is good.");paintOffline()}}
+const OFF_SVG='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>';
 function drawRoute(m,w,st,opts={}){const g=m._over;const ll=w.pts.map(p=>[p[0],p[1]]);if(!ll.length)return;
   L.polyline(ll,{color:getCss("--route-case"),weight:opts.faint?7:9,opacity:opts.faint?.35:.9,lineJoin:"round"}).addTo(g);
   L.polyline(ll,{color:opts.faint?"#ffffff":getCss("--route"),weight:opts.faint?3:5,opacity:opts.faint?.75:1,lineJoin:"round",dashArray:opts.faint?"6 8":null}).addTo(g);
@@ -840,6 +884,7 @@ function renderDetail(w,shared){const st=stats(w);const el=$("#view-detail");con
   <div class="statgrid"><div><b>${fmtKm(st.dist)}</b><span>km</span></div><div><b>${fmtMin(st.walkMin)}</b><span>walking</span></div><div><b>${fmtMin(st.runMin)}</b><span>running</span></div><div><b>${st.hasEle?st.gain+" m":"–"}</b><span>climb</span></div></div>
   <button class="big go walk-it" type="button" id="d-walk"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Walk this route</button>
   ${daylightLine(w,st)}
+  <p class="daylight offline-map" id="d-offline" hidden></p>
   ${(lb=>`<div class="section"><h3>Leaderboard</h3>${lb.length?`<ol class="ladder">${lb.slice(0,3).map((r,i)=>`<li class="top ${["g","s","b"][i]}"><span class="rank">${medalSvg(i+1,30)}</span>${avatar(r.by,40)}<span class="who"><strong>${esc(r.by)}</strong><small>${r.n>1?r.n+" attempts":"1 attempt"}</small></span><span class="t">${fmtClock(r.ms)}</span></li>`).join("")}</ol><button class="btn" type="button" id="d-ladder">See the full ladder${lb.length>3?" ("+lb.length+")":""}</button>`:`<p style="margin:0;color:var(--muted)">No times yet. Walk this route from start to finish to set the first one.</p>`}</div>`)(ladder(w))}
   ${w.dur?`<p class="sub" style="color:var(--muted);margin:10px 0 0;font-size:.9rem">Recorded in <b class="num" style="color:var(--ink)">${fmtClock(w.dur)}</b> moving time${w.created?` on ${new Date(w.created).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})}`:""}. Estimates use ${WALK_KMH} km/h walking and ${RUN_KMH} km/h running, plus time for the climbs.</p>`:""}
   ${w.desc?`<div class="section"><h3>What to expect</h3><p class="desc">${esc(w.desc)}</p></div>`:""}
@@ -860,6 +905,7 @@ function renderDetail(w,shared){const st=stats(w);const el=$("#view-detail");con
   $("#d-share").onclick=()=>shareWalks([w]);
   $("#d-gpx").onclick=()=>exportGPX(w);
   $("#d-pic").onclick=()=>shareWalkPicture(w);
+  offW=w;paintOffline();
   if(shared)$("#d-keep").onclick=()=>{w.id=uid(w.name);store.walks.push(w);save();sharedPending=null;toast("Added to your walks");go("walk-"+w.id)};
   else $("#d-del").onclick=()=>{$("#confirm-h").textContent=`Delete “${w.name}”?`;openSheet("#sheet-confirm");$("#confirm-yes").onclick=()=>{store.walks=store.walks.filter(x=>x!==w);if(w.synced){store.deletes=store.deletes||[];store.deletes.push(w.id)}save();closeSheets();toast("Walk deleted");go("")}};
   const mapEl=$("#d-map");if(maps.detail){maps.detail.remove();delete maps.detail}
