@@ -1,0 +1,23 @@
+{
+ "date": "2026-12-20",
+ "status": "pending",
+ "items": [
+  {
+   "n": 1,
+   "title": "Save the map for no signal",
+   "what": "One tap on a walk's page saves the map around that walk onto your phone, so the map still shows out in the paddocks with no reception.",
+   "where": "Any walk's page, just under the sunset line: 'Save map' (it saves whichever style is showing, satellite or street)",
+   "inspiredBy": "AllTrails+ offline maps, Gaia GPS and OS Maps",
+   "commit": "1bda6f984e5d4fe38a434378bb478879a3e0512b"
+  },
+  {
+   "n": 2,
+   "title": "My workouts for the boxing timer",
+   "what": "Save your own boxing set-ups (round length, breaks, rounds, combos and round plan) under a name, and load one again with a single tap.",
+   "where": "Boxing timer, under the Pro / Amateur / Fitness / Sprint presets: 'My workouts', '+ Save this one'",
+   "inspiredBy": "Seconds Pro's saved custom timers",
+   "commit": "a8f983f2eba93aedd189d36bcb18f8ab762298da"
+  }
+ ],
+ "handledReplies": []
+}
