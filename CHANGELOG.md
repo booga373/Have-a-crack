@@ -1,5 +1,9 @@
 # Changelog
 
+## 21 Dec 2026
+- Save the map for no signal: one tap on a walk's page saves the map around that walk onto your phone so it still shows in the paddocks with no reception (inspired by AllTrails+, Gaia GPS and OS Maps offline maps).
+- My workouts for the boxing timer: save your own set-ups (round length, breaks, rounds, combos and round plan) under a name and load one with a single tap (inspired by Seconds Pro's saved custom timers).
+
 ## 6 Dec 2026
 - Carry on after the app closes: if the phone closes or reloads the app mid-walk or mid-workout, the home screen offers to pick up where you left off (inspired by Strava's recording recovery and Boxing Timer: Round Trainer).
 - Round plan for the boxing timer: pick Technique, Power or Defence (or write your own) and each round gets one thing to work on, said after "Come on, have a crack!" and shown under the clock (inspired by Boxing Timer: Round Trainer's round plans and Voice Corner).

@@ -751,6 +751,11 @@ button{cursor:pointer}
 .box-body{flex:1 1 auto;overflow:auto;display:flex;flex-direction:column;justify-content:center;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .box-setup{max-width:560px;width:100%;margin:0 auto}
 .presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.my-boxes{margin:-4px 0 14px}.my-boxes .label{display:block;margin-bottom:6px}.my-boxes .presets{margin:0}.my-boxes small{display:block;margin-top:6px;color:var(--muted)}
+.mybox{display:inline-flex;align-items:center}.mybox .chip{border-top-right-radius:0;border-bottom-right-radius:0}
+.mybox-x{border:1px solid var(--line);border-left:0;background:var(--surface);color:var(--muted);border-radius:0 999px 999px 0;padding:6px 10px 6px 8px;font-size:.85rem;font-weight:700;line-height:1}
+.my-boxes .chip.add{border-style:dashed;color:var(--ink)}.mybox .chip[aria-pressed="true"]+.mybox-x{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mybox-name{display:flex;gap:6px;margin-top:8px;align-items:center}.mybox-name input{flex:1;min-width:0}
 .steppers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stepper{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;gap:6px;text-align:center}
 .stepper>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -897,6 +902,7 @@ button{cursor:pointer}
 .desc{white-space:pre-wrap;margin:0;max-width:65ch}
 .daylight{display:flex;align-items:flex-start;gap:10px;margin:12px 0 0;padding:10px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:.92rem}
 .daylight svg{flex:none;margin-top:2px;color:#e0900a}.daylight.dark{border-color:var(--mod)}
+.offline-map{align-items:center}.offline-map svg{color:var(--accent)}.offline-map span{flex:1}.offline-map .btn{flex:none}
 .spots{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .spots li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--pin);flex:none;box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--pin)}
@@ -1064,6 +1070,7 @@ button{cursor:pointer}
           <button type="button" class="chip" data-p="120,30,6">Fitness · 6 × 2:00</button>
           <button type="button" class="chip" data-p="60,20,10">Sprint · 10 × 1:00</button>
         </div>
+        <div class="my-boxes" id="my-boxes" role="group" aria-label="My workouts"></div>
         <div class="steppers">
           <div class="stepper"><span class="label">Round length</span><div><button type="button" data-s="round" data-d="-15" aria-label="Shorter rounds">−</button><b id="v-round" class="num">3:00</b><button type="button" data-s="round" data-d="15" aria-label="Longer rounds">+</button></div></div>
           <div class="stepper"><span class="label">Break between rounds</span><div><button type="button" data-s="rest" data-d="-15" aria-label="Shorter break">−</button><b id="v-rest" class="num">1:00</b><button type="button" data-s="rest" data-d="15" aria-label="Longer break">+</button></div></div>
@@ -1333,11 +1340,54 @@ let tileMode="sat";try{tileMode=localStorage.getItem("walkies.tiles")||"sat"}cat
 const maps={};
 function makeMap(el,key){if(!window.L)return null;if(maps[key])return maps[key];
   const m=L.map(el,{zoomControl:false,attributionControl:true});L.control.zoom({position:"bottomright"}).addTo(m);
-  m._tl=L.tileLayer(TILES[tileMode][0],{maxZoom:19,attribution:TILES[tileMode][1]}).addTo(m);m._over=L.layerGroup().addTo(m);maps[key]=m;return m}
+  m._tl=tileLayerFor(tileMode).addTo(m);m._over=L.layerGroup().addTo(m);maps[key]=m;return m}
 function setTiles(mode){tileMode=mode;try{localStorage.setItem("walkies.tiles",mode)}catch(e){}
-  Object.values(maps).forEach(m=>{m.removeLayer(m._tl);m._tl=L.tileLayer(TILES[mode][0],{maxZoom:19,attribution:TILES[mode][1]}).addTo(m);m._tl.bringToBack()});
+  Object.values(maps).forEach(m=>{m.removeLayer(m._tl);m._tl=tileLayerFor(mode).addTo(m);m._tl.bringToBack()});if(offW&&$("#d-offline"))paintOffline();
   document.querySelectorAll(".map-toggle").forEach(b=>b.textContent=mode==="sat"?"Map view":"Satellite")}
 document.addEventListener("click",e=>{const b=e.target.closest(".map-toggle");if(b&&window.L)setTiles(tileMode==="sat"?"map":"sat")});
+/* ---------- map for no signal (like AllTrails+, Gaia GPS and OS Maps offline maps): a walk's page can keep the map around the
+   route on this phone (Cache API, its own "hac-tiles-v1" cache; nothing in localStorage or IndexedDB). Every map in the app looks
+   there first, so the saved map shows in the far paddocks with no reception. Zoomed in past what was saved, the closest saved
+   tile is enlarged instead of a grey square. Kept small and polite: at most 250 tiles per walk and map style. ---------- */
+const TILE_CACHE="hac-tiles-v1",OFF_MAX=250;let offW=null;
+const canCacheTiles=()=>{try{return"caches"in window&&window.isSecureContext&&!!window.fetch}catch(e){return false}};
+const tileUrl=(mode,z,x,y)=>TILES[mode][0].replace("{z}",z).replace("{x}",x).replace("{y}",y);
+async function cachedTile(url){try{const c=await caches.open(TILE_CACHE),r=await c.match(url);if(!r)return null;const b=await r.blob();return b&&b.size?b:null}catch(e){return null}}
+async function parentTile(mode,c){for(let d=1;d<=4&&c.z-d>=0;d++){const px=c.x>>d,py=c.y>>d,b=await cachedTile(tileUrl(mode,c.z-d,px,py));if(!b)continue;
+    try{const bm=await createImageBitmap(b),sub=256>>d,cv=document.createElement("canvas");cv.width=cv.height=256;const x=cv.getContext("2d");x.imageSmoothingQuality="high";
+      x.drawImage(bm,(c.x-(px<<d))*sub,(c.y-(py<<d))*sub,sub,sub,0,0,256,256);return cv.toDataURL("image/jpeg",.88)}catch(e){return null}}return null}
+function tileLayerFor(mode){const o={maxZoom:19,attribution:TILES[mode][1]};if(!canCacheTiles())return L.tileLayer(TILES[mode][0],o);
+  const Lay=L.TileLayer.extend({createTile(c,done){const img=document.createElement("img");img.alt="";img.setAttribute("role","presentation");const url=this.getTileUrl(c);let fell=false;
+      const ok=()=>done(null,img),fail=()=>{if(fell){done(new Error("no tile"),img);return}fell=true;parentTile(mode,c).then(src=>{if(src){img.onerror=()=>done(new Error("no tile"),img);img.onload=ok;img.src=src}else done(new Error("no tile"),img)})};
+      img.onload=ok;img.onerror=fail;
+      cachedTile(url).then(b=>{if(b){const u=URL.createObjectURL(b);img.onload=()=>{setTimeout(()=>URL.revokeObjectURL(u),1000);ok()};img.src=u}else img.src=url});return img}});
+  return new Lay(TILES[mode][0],o)}
+function walkTiles(w,mode){const la=w.pts.map(p=>p[0]),lo=w.pts.map(p=>p[1]);if(!la.length)return[];const mid=(Math.min(...la)+Math.max(...la))/2,pad=250/111320,padLo=pad/Math.max(.2,Math.cos(mid*Math.PI/180));
+  const n=Math.min(85,Math.max(...la)+pad),s=Math.max(-85,Math.min(...la)-pad),wl=Math.min(...lo)-padLo,el=Math.max(...lo)+padLo;
+  const tx=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z))),ty=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
+  let out=[],z=13;for(;z<=17;z++){const lev=[];for(let x=tx(wl,z);x<=tx(el,z);x++)for(let y=ty(n,z);y<=ty(s,z);y++)lev.push(tileUrl(mode,z,x,y));if(out.length+lev.length>OFF_MAX&&z>14)break;out=out.concat(lev)}
+  /* a long walk: the closer zoom levels only keep a strip either side of the track */
+  for(;z<=17&&out.length<OFF_MAX;z++){const lev=new Set();w.pts.forEach(p=>{const x=tx(p[1],z),y=ty(p[0],z);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)lev.add(tileUrl(mode,z,x+i,y+j))});if(out.length+lev.size>OFF_MAX)break;out=out.concat([...lev])}
+  return out.slice(0,OFF_MAX)}
+const offKey=(mode,w)=>`https://have-a-crack.local/saved-map/${mode}/${encodeURIComponent(w.id||w.name)}`;
+async function offSaved(w,mode){try{const c=await caches.open(TILE_CACHE),r=await c.match(offKey(mode,w));return r?await r.json():null}catch(e){return null}}
+async function saveOffline(w,mode,onStep){const c=await caches.open(TILE_CACHE),list=walkTiles(w,mode);let done=0,bad=0,i=0;
+  const one=async url=>{try{if(!(await c.match(url))){const r=await fetch(url,{mode:"cors",credentials:"omit"});if(!r.ok)throw 0;await c.put(url,r)}}catch(e){bad++}done++;onStep(done/list.length)};
+  await Promise.all([0,1,2,3].map(async()=>{while(i<list.length)await one(list[i++])}));
+  const okFrac=list.length?(list.length-bad)/list.length:0;if(okFrac>=.9)await c.put(offKey(mode,w),new Response(JSON.stringify({n:list.length-bad,at:Date.now()}),{headers:{"Content-Type":"application/json"}}));return okFrac}
+async function removeOffline(w,mode){const c=await caches.open(TILE_CACHE);await c.delete(offKey(mode,w));const keep=new Set();
+  for(const r of await c.keys()){const m=r.url.match(/\/saved-map\/(\w+)\/(.+)$/);if(!m||m[1]!==mode)continue;const id=decodeURIComponent(m[2]),o=store.walks.find(x=>(x.id||x.name)===id);if(o)walkTiles(o,mode).forEach(u=>keep.add(u))}
+  await Promise.all(walkTiles(w,mode).filter(u=>!keep.has(u)).map(u=>c.delete(u)))}
+async function paintOffline(){const el=$("#d-offline"),w=offW;if(!el||!w)return;if(!canCacheTiles()||!w.pts.length){el.hidden=true;return}
+  const mode=tileMode,style=mode==="sat"?"satellite":"street",saved=await offSaved(w,mode);if(offW!==w||mode!==tileMode)return;el.hidden=false;
+  if(saved){el.innerHTML=`${OFF_SVG}<span><strong>Map saved on this phone</strong><br>The ${style} map for this walk works with no signal.</span><button class="btn small" type="button" id="d-off-rm">Remove</button>`;
+    $("#d-off-rm").onclick=async()=>{$("#d-off-rm").disabled=true;try{await removeOffline(w,mode);toast("Saved map removed")}catch(e){toast("Couldn't remove it this time")}paintOffline()};return}
+  const n=walkTiles(w,mode).length,mb=Math.max(1,Math.round(n*(mode==="sat"?.025:.015)));
+  el.innerHTML=`${OFF_SVG}<span><strong>No signal out there?</strong><br>Save the ${style} map for this walk on your phone first (about ${mb} MB).</span><button class="btn small primary" type="button" id="d-off-save">Save map</button>`;
+  $("#d-off-save").onclick=async()=>{const b=$("#d-off-save");b.disabled=true;b.textContent="Saving… 0%";let f=0;
+    try{f=await saveOffline(w,mode,p=>{if(b.isConnected)b.textContent=`Saving… ${Math.round(p*100)}%`})}catch(e){f=0}
+    toast(f>=.9?"Map saved. It'll show even with no signal.":"Couldn't save the map. Try again where the signal is good.");paintOffline()}}
+const OFF_SVG='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>';
 function drawRoute(m,w,st,opts={}){const g=m._over;const ll=w.pts.map(p=>[p[0],p[1]]);if(!ll.length)return;
   L.polyline(ll,{color:getCss("--route-case"),weight:opts.faint?7:9,opacity:opts.faint?.35:.9,lineJoin:"round"}).addTo(g);
   L.polyline(ll,{color:opts.faint?"#ffffff":getCss("--route"),weight:opts.faint?3:5,opacity:opts.faint?.75:1,lineJoin:"round",dashArray:opts.faint?"6 8":null}).addTo(g);
@@ -1430,6 +1480,7 @@ function renderDetail(w,shared){const st=stats(w);const el=$("#view-detail");con
   <div class="statgrid"><div><b>${fmtKm(st.dist)}</b><span>km</span></div><div><b>${fmtMin(st.walkMin)}</b><span>walking</span></div><div><b>${fmtMin(st.runMin)}</b><span>running</span></div><div><b>${st.hasEle?st.gain+" m":"–"}</b><span>climb</span></div></div>
   <button class="big go walk-it" type="button" id="d-walk"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Walk this route</button>
   ${daylightLine(w,st)}
+  <p class="daylight offline-map" id="d-offline" hidden></p>
   ${(lb=>`<div class="section"><h3>Leaderboard</h3>${lb.length?`<ol class="ladder">${lb.slice(0,3).map((r,i)=>`<li class="top ${["g","s","b"][i]}"><span class="rank">${medalSvg(i+1,30)}</span>${avatar(r.by,40)}<span class="who"><strong>${esc(r.by)}</strong><small>${r.n>1?r.n+" attempts":"1 attempt"}</small></span><span class="t">${fmtClock(r.ms)}</span></li>`).join("")}</ol><button class="btn" type="button" id="d-ladder">See the full ladder${lb.length>3?" ("+lb.length+")":""}</button>`:`<p style="margin:0;color:var(--muted)">No times yet. Walk this route from start to finish to set the first one.</p>`}</div>`)(ladder(w))}
   ${w.dur?`<p class="sub" style="color:var(--muted);margin:10px 0 0;font-size:.9rem">Recorded in <b class="num" style="color:var(--ink)">${fmtClock(w.dur)}</b> moving time${w.created?` on ${new Date(w.created).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})}`:""}. Estimates use ${WALK_KMH} km/h walking and ${RUN_KMH} km/h running, plus time for the climbs.</p>`:""}
   ${w.desc?`<div class="section"><h3>What to expect</h3><p class="desc">${esc(w.desc)}</p></div>`:""}
@@ -1450,6 +1501,7 @@ function renderDetail(w,shared){const st=stats(w);const el=$("#view-detail");con
   $("#d-share").onclick=()=>shareWalks([w]);
   $("#d-gpx").onclick=()=>exportGPX(w);
   $("#d-pic").onclick=()=>shareWalkPicture(w);
+  offW=w;paintOffline();
   if(shared)$("#d-keep").onclick=()=>{w.id=uid(w.name);store.walks.push(w);save();sharedPending=null;toast("Added to your walks");go("walk-"+w.id)};
   else $("#d-del").onclick=()=>{$("#confirm-h").textContent=`Delete “${w.name}”?`;openSheet("#sheet-confirm");$("#confirm-yes").onclick=()=>{store.walks=store.walks.filter(x=>x!==w);if(w.synced){store.deletes=store.deletes||[];store.deletes.push(w.id)}save();closeSheets();toast("Walk deleted");go("")}};
   const mapEl=$("#d-map");if(maps.detail){maps.detail.remove();delete maps.detail}
@@ -1903,7 +1955,7 @@ const mmss=s=>Math.floor(s/60)+":"+String(Math.max(0,s)%60).padStart(2,"0");
 function renderBox(){$("#v-round").textContent=mmss(box.round);$("#v-rest").textContent=box.rest?mmss(box.rest):"None";$("#v-rounds").textContent=box.rounds;$("#v-prep").textContent=box.prep?mmss(box.prep):"None";
   $("#v-total").textContent=mmss(box.prep+box.round*box.rounds+box.rest*(box.rounds-1));
   document.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.p===[box.round,box.rest,box.rounds].join(","))));
-  try{localStorage.setItem("hac.box",JSON.stringify(box))}catch(e){}if(typeof renderPlan==="function"&&$("#plan-pick").childElementCount)renderPlan()}
+  try{localStorage.setItem("hac.box",JSON.stringify(box))}catch(e){}if(typeof renderPlan==="function"&&$("#plan-pick").childElementCount)renderPlan();if(typeof renderMyBoxes==="function"&&!myBoxNaming)renderMyBoxes()}
 document.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.s;box[k]=Math.min(LIM[k][1],Math.max(LIM[k][0],box[k]+ +b.dataset.d));renderBox()}));
 document.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>{const[r,re,n]=b.dataset.p.split(",").map(Number);Object.assign(box,{round:r,rest:re,rounds:n});renderBox()}));
 let ac=null;function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){ac=null}return ac}
@@ -1922,6 +1974,25 @@ function nextPhase(q){const b=bt.endsAt;if(bt.phase==="prep")return startPhase("
   if(bt.phase==="work"){if(bt.round>=box.rounds){finishBox();return}if(box.rest>0)return startPhase("rest",b,q);bt.round++;return startPhase("work",b,q)}
   if(bt.phase==="rest"){bt.round++;return startPhase("work",b,q)}}
 function finishBox(){logBox(box.rounds);clearResume();bt.state="done";bt.phase="done";stayAwake(false);clearInterval(bTick);bTick=null;bell(3);setTimeout(()=>coach([rndClip("done")],`That's ${box.rounds} ${box.rounds===1?"round":"rounds"} done! Brilliant effort. Be proud of that. That's having a crack!`),1400);try{bWake&&bWake.release()}catch(e){}bWake=null;paintBox()}
+/* my workouts (like Seconds Pro's saved custom timers): save the current set-up (times, combos and round plan) under a name,
+   one tap to load it again. Kept on this phone under its own key, hac.myboxes; up to 8. */
+var MYBOX_KEY="hac.myboxes";
+function myBoxes(){try{const a=JSON.parse(localStorage.getItem(MYBOX_KEY)||"[]");return Array.isArray(a)?a.filter(x=>x&&x.name&&x.round>0&&x.rounds>0):[]}catch(e){return[]}}
+function putMyBoxes(a){try{localStorage.setItem(MYBOX_KEY,JSON.stringify(a.slice(0,8)));return true}catch(e){toast("Couldn't save on this phone. Storage may be full.");return false}}
+const sameBox=x=>x.round===box.round&&x.rest===box.rest&&x.rounds===box.rounds&&x.prep===box.prep&&(x.combos||"off")===(SET.combos||"off")&&(x.plan||"off")===(SET.plan||"off")&&(x.plan!=="own"||(x.planText||"")===(SET.planText||""));
+var myBoxNaming=false;
+function renderMyBoxes(){const el=$("#my-boxes");if(!el||!MYBOX_KEY)return;const a=myBoxes();
+  const chips=a.map((x,i)=>`<span class="mybox"><button type="button" class="chip" data-mb="${i}" aria-pressed="${sameBox(x)}">${esc(x.name)} · ${x.rounds} × ${mmss(x.round)}</button><button type="button" class="mybox-x" data-mbx="${i}" aria-label="Remove ${esc(x.name)}">×</button></span>`).join("");
+  el.innerHTML=`<span class="label">My workouts</span><div class="presets">${chips}${myBoxNaming?"":a.length<8?`<button type="button" class="chip add" id="mb-add">+ Save this one</button>`:""}</div>${myBoxNaming?`<form class="mybox-name" id="mb-form"><input id="mb-name" maxlength="30" placeholder="Name it, e.g. Tuesday sparring" aria-label="Workout name" autocomplete="off"><button class="btn small primary" type="submit">Save</button><button class="btn small" type="button" id="mb-cancel">Cancel</button></form>`:a.length?"":`<small>Set it up how you like below, then save it here for next time.</small>`}`;
+  if(myBoxNaming){const f=$("#mb-form");setTimeout(()=>{const i=$("#mb-name");if(i)i.focus()},30);$("#mb-cancel").onclick=()=>{myBoxNaming=false;renderMyBoxes()};
+    f.onsubmit=e=>{e.preventDefault();const name=$("#mb-name").value.trim();if(!name){$("#mb-name").focus();return}
+      const item={name,round:box.round,rest:box.rest,rounds:box.rounds,prep:box.prep,combos:SET.combos||"off",plan:SET.plan||"off",planText:SET.plan==="own"?SET.planText||"":""};
+      const b=myBoxes().filter(x=>x.name.toLowerCase()!==name.toLowerCase());b.unshift(item);if(putMyBoxes(b))toast(`Saved “${name}”`);myBoxNaming=false;renderMyBoxes()}}
+  else if($("#mb-add"))$("#mb-add").onclick=()=>{myBoxNaming=true;renderMyBoxes()};
+  el.querySelectorAll("[data-mb]").forEach(b=>b.onclick=()=>{const x=myBoxes()[+b.dataset.mb];if(!x)return;
+    Object.assign(box,{round:x.round,rest:x.rest,rounds:x.rounds,prep:x.prep});SET.combos=x.combos||"off";SET.plan=x.plan||"off";if(x.plan==="own")SET.planText=x.planText||"";saveSet();
+    renderBox();renderCombos();renderPlan();toast(`${x.name}: ${x.rounds} × ${mmss(x.round)}`)});
+  el.querySelectorAll("[data-mbx]").forEach(b=>b.onclick=()=>{const a=myBoxes(),x=a[+b.dataset.mbx];if(!x||!confirm(`Remove “${x.name}” from your workouts?`))return;a.splice(+b.dataset.mbx,1);putMyBoxes(a);renderMyBoxes()})}
 /* training log (like RoundBell's training log and Round Trainer's workout history): every finished workout, or the rounds done
    before STOP, is noted on this phone. Shows rounds this week, a day streak and the last 14 days under the timer settings. */
 const BOXLOG_KEY="hac.boxlog";
@@ -1944,10 +2015,10 @@ if(!SET.plan)SET.plan="off";if(SET.planText==null)SET.planText="";
 function planList(){if(SET.plan==="own")return SET.planText.split(/\n/).map(x=>x.trim()).filter(Boolean).slice(0,30);return PLANS[SET.plan]?PLANS[SET.plan].list:[]}
 function focusFor(n){const l=planList();return l.length&&n>0?l[(n-1)%l.length]:""}
 function renderPlan(){const el=$("#plan-pick");el.innerHTML=[["off","Off"],...Object.entries(PLANS).map(([k,v])=>[k,v.t]),["own","My own"]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${SET.plan===v}">${l}</button>`).join("");
-  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.plan=b.dataset.v;saveSet();renderPlan();if(SET.plan==="own"&&!SET.planText)setTimeout(()=>$("#plan-text").focus(),50)};
+  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.plan=b.dataset.v;saveSet();renderPlan();if(!myBoxNaming)renderMyBoxes();if(SET.plan==="own"&&!SET.planText)setTimeout(()=>$("#plan-text").focus(),50)};
   $("#plan-own").hidden=SET.plan!=="own";if($("#plan-text").value!==SET.planText&&document.activeElement!==$("#plan-text"))$("#plan-text").value=SET.planText;
   const l=planList();$("#plan-preview").textContent=SET.plan==="off"?"Give each round one thing to work on.":l.length?l.slice(0,Math.min(box.rounds,l.length)).map((x,i)=>`${i+1}. ${x}`).join(" · ")+(box.rounds>l.length?" · then it starts again":""):"Write one focus per line."}
-$("#plan-text").addEventListener("input",e=>{SET.planText=e.target.value.slice(0,600);saveSet();const l=planList();$("#plan-preview").textContent=l.length?l.slice(0,Math.min(box.rounds,l.length)).map((x,i)=>`${i+1}. ${x}`).join(" · "):"Write one focus per line."});
+$("#plan-text").addEventListener("input",e=>{SET.planText=e.target.value.slice(0,600);saveSet();if(!myBoxNaming)renderMyBoxes();const l=planList();$("#plan-preview").textContent=l.length?l.slice(0,Math.min(box.rounds,l.length)).map((x,i)=>`${i+1}. ${x}`).join(" · "):"Write one focus per line."});
 /* punch combo call-outs (like Precision Boxing Coach and Boxing Combo Timer): the coach calls a combo every few seconds
    while the round is on, and it shows big on screen. Kept quiet for the bell, the halfway call and the last 10 seconds. */
 const PUNCH={1:"Jab",2:"Cross",3:"Hook",4:"Rear hook",5:"Uppercut",6:"Rear uppercut",s:"Slip",r:"Roll",d:"Duck"};
@@ -1956,7 +2027,7 @@ const COMBOS={easy:{gap:7000,list:["1","1 1","1 2","1 1 2","1 2 1","2 1 2"]},
   hard:{gap:5000,list:["1 2 3 2 r 2","1 2 5 2","1 6 3 2","3 3 2","1 2 s s 2 3","1 2 3 4","6 3 2","1 2 d 3 2","5 6 3 2"]}};
 if(!SET.combos)SET.combos="off";
 function renderCombos(){const el=$("#combo-pick");el.innerHTML=[["off","Off"],["easy","Easy"],["mixed","Mixed"],["hard","Hard"]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${SET.combos===v}">${l}</button>`).join("");
-  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.combos=b.dataset.v;saveSet();renderCombos();if(SET.combos!=="off"){callCombo(true)}}}
+  el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;SET.combos=b.dataset.v;saveSet();renderCombos();if(!myBoxNaming)renderMyBoxes();if(SET.combos!=="off"){callCombo(true)}}}
 function callCombo(test){const set=COMBOS[SET.combos];if(!set)return;let c=pick(set.list);if(!test&&c===bt.lastCombo)c=pick(set.list);bt.lastCombo=c;
   const k=c.split(" "),words=k.map(x=>PUNCH[x]).join(", ");
   if(!test){const el=$("#b-combo");el.hidden=false;el.innerHTML=`<small>${esc(k.map(x=>/\d/.test(x)?x:PUNCH[x].toLowerCase()).join(" · "))}</small>${esc(words)}`}
@@ -1996,7 +2067,7 @@ $("#x-pause").addEventListener("click",()=>{bt.remaining=bt.endsAt-pnow();bt.sta
 $("#x-stop").addEventListener("click",()=>{clearResume();clearInterval(bTick);bTick=null;stayAwake(false);try{bWake&&bWake.release()}catch(e){}bWake=null;try{speechSynthesis.cancel()}catch(e){}const was=bt;if(was.state==="running"||was.state==="paused")logBox(was.phase==="rest"?was.round:was.round-1);bt={state:"idle",phase:"prep",round:1};paintBox();if(was.state!=="done")toast(`Stopped in round ${was.round} of ${box.rounds}`)});
 $("#box-close").addEventListener("click",()=>{if(bt.state==="running"||bt.state==="paused"){toast("Tap STOP to end the workout first");return}bt={state:"idle",phase:"prep",round:1};go("")});
 $("#box-test").addEventListener("click",()=>{audio();bell(1);setTimeout(()=>coach([roundClip(1),rndClip("start")],"Round 1! Come on, have a crack!"),650)});
-function openBox(){renderBoxLog();renderBox();renderCombos();renderPlan();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
+function openBox(){myBoxNaming=false;renderBoxLog();renderBox();renderCombos();renderPlan();paintBox();activeClips().forEach(c=>c.url&&bufFor(c).catch(()=>{}))}
 
 /* ---------- meditate ---------- */
 const MED={
@@ -2225,7 +2296,7 @@ document.querySelectorAll(".map-toggle").forEach(b=>b.textContent=tileMode==="sa
 route();
 idb.all().catch(()=>{}).then(()=>setTimeout(sync,400));
 /* auto-update: GitHub lets phones keep an old copy for ~10 minutes, so check for a newer build and reload when it's safe */
-const BUILD="20261214054449";
+const BUILD="20261221183359";
 async function checkUpdate(){if(IN_CLAUDE||BUILD==="BUILD_ID")return;try{const t=await(await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD){const busy=(rec&&(rec.state==="running"||rec.state==="paused"))||bt.state==="running"||bt.state==="paused"||!$("#sheet-save").hidden||!$("#sheet-rec").hidden;
     if(busy){setTimeout(checkUpdate,60000);return}toast("Updating Have a Crack…");setTimeout(()=>location.reload(),800)}}catch(e){}}
