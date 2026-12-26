@@ -1,0 +1,23 @@
+{
+ "date": "2026-12-27",
+ "status": "pending",
+ "items": [
+  {
+   "n": 1,
+   "title": "Guide me back to the start",
+   "what": "One tap while walking shows how far away the start is and which way to head, draws a blue dashed line back to it on the map, and the coach tells you again every 200 metres closer.",
+   "where": "Walk recorder (new walk or saved route), the blue 'Guide me back to the start' button above 'Tell someone where I'm going'",
+   "inspiredBy": "Garmin Back to Start and Gaia GPS",
+   "commit": "376b8d55ffa530cc7bceee161aba50bd7acb8e95"
+  },
+  {
+   "n": 2,
+   "title": "Get-ready call and buzz on the bell",
+   "what": "Ten seconds before each round the coach says 'Ten seconds. Gloves up!' with the next round's focus, and the phone buzzes on every bell so you can feel it over loud music (Android phones; iPhones don't let web pages buzz).",
+   "where": "Boxing timer, under the round plan: 'Before each round' and 'Buzz the phone on the bell' (both on to start, can be switched off)",
+   "inspiredBy": "Boxing Timer and RoundBell (vibration), Boxing Timer Pro reviews asking for a 10-second rest warning",
+   "commit": "48e754ac8b971af3dc880a845f9f0c5de7841869"
+  }
+ ],
+ "handledReplies": []
+}
