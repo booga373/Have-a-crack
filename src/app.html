@@ -150,6 +150,7 @@ button{cursor:pointer}
 .next-turn{display:flex;align-items:center;justify-content:center;gap:10px;margin:-2px 0 10px;padding:8px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-weight:600;font-size:1rem;text-align:center}
 .ghost-dot{width:32px;height:32px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 3px #f5c518,0 2px 8px rgba(0,0,0,.35)}.ghost-dot svg{margin-top:-3px}
 .next-turn svg{flex:none;color:var(--accent);transition:transform .3s}.next-turn b{font-variant-numeric:tabular-nums}
+.back-start{border-color:#2b7cff}.back-start svg{color:#2b7cff}.b-home[aria-pressed="true"]{background:#2b7cff;border-color:#2b7cff;color:#fff}
 .awake-tip{margin:10px 0 0;text-align:center;font-size:.8rem;color:var(--muted)}
 .extras{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .mark{width:100%;justify-content:center;min-width:0}
@@ -434,13 +435,14 @@ button{cursor:pointer}
       <div class="follow-bar" id="follow-bar" hidden><i id="follow-fill"></i></div>
       <p class="vs-gold" id="vs-gold" hidden></p>
       <p class="next-turn" id="next-turn" aria-live="polite" hidden></p>
+      <p class="next-turn back-start" id="back-start" aria-live="polite" hidden></p>
       <div class="controls">
         <button class="big go" type="button" id="b-go"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>GO</button>
         <button class="big pause" type="button" id="b-pause" disabled><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg>PAUSE</button>
         <button class="big stop" type="button" id="b-stop" disabled><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5" fill="currentColor"/></svg>STOP</button>
       </div>
       <p class="awake-tip">Keep the screen on while you walk. GPS stops when the phone locks.</p>
-      <div class="extras"><button class="btn mark" type="button" id="b-mark" disabled><span class="dot"></span>Mark a spot</button><button class="btn mark" type="button" id="b-voice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg><span id="voice-lbl">Voice</span></button><button class="btn mark tell" type="button" id="b-tell"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>Tell someone where I'm going</button></div>
+      <div class="extras"><button class="btn mark" type="button" id="b-mark" disabled><span class="dot"></span>Mark a spot</button><button class="btn mark" type="button" id="b-voice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg><span id="voice-lbl">Voice</span></button><button class="btn mark tell b-home" type="button" id="b-home" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span id="home-lbl">Guide me back to the start</span></button><button class="btn mark tell" type="button" id="b-tell"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>Tell someone where I'm going</button></div>
     </div>
   </section>
 
@@ -926,7 +928,7 @@ function openRecord(){if(!rec||rec.state==="idle"||rec.state==="stopped")rec=new
   $("#rec-title").textContent=follow?follow.name:"New walk";
   $("#follow-bar").hidden=!follow;$("#r-left-l").textContent=follow?"min to go":"spots";
   const m=makeMap($("#rec-map"),"rec");
-  if(m){m._over.clearLayers();rec.offLine=null;rec.ghost=null;setTimeout(()=>m.invalidateSize(),60);if(follow){drawRoute(m,follow,stats(follow),{faint:true})}else m.setView([-37.15,145.34],15);
+  if(m){m._over.clearLayers();rec.offLine=null;rec.ghost=null;rec.homeLine=null;setTimeout(()=>m.invalidateSize(),60);if(follow){drawRoute(m,follow,stats(follow),{faint:true})}else m.setView([-37.15,145.34],15);
     trackLine=L.polyline([],{color:getCss("--route"),weight:6,lineJoin:"round"}).addTo(m._over);meMarker=null;redrawTrack();
     rec.pins.forEach(pin=>L.circleMarker([pin.lat,pin.lon],{radius:7,color:"#fff",weight:2.5,fillColor:getCss("--pin"),fillOpacity:1}).addTo(m._over).bindTooltip(esc(pin.label),{permanent:true,direction:"top",offset:[0,-6],className:"spot-tip"}).bindPopup(pinPopup(pin)))}
   else{$("#rec-map").innerHTML=""}
@@ -959,6 +961,7 @@ function updateUI(){if(!rec)return;const s=rec.state;
   if(follow){const fs=followStats();const rp=routePos();const frac=rp?rp.frac:0;
     $("#follow-fill").style.width=(frac*100).toFixed(1)+"%";$("#r-left").textContent=Math.max(0,Math.round(fs.walkMin*(1-frac)));checkRoute(rp);paintGold(rp);ghostTick();if(!turnTick(rp))spotTick(rp)}
   else{ghostTick();$("#vs-gold").hidden=true;$("#next-turn").hidden=true;$("#r-left").textContent=rec.pins.length}
+  homeTick()
   if(s!=="running")$("#off-route").hidden=true}
 /* race the gold medal: compares your time so far with the gold holder's pace over the same distance (Strava Live Segments style) */
 function goldGap(rp){if(!follow||!rp||rp.frac<.03||rec.state==="idle")return null;if(rec.goldFor!==follow){rec.gold=ladder(follow)[0]||null;rec.goldFor=follow}const g=rec.gold;if(!g)return null;
@@ -1045,6 +1048,33 @@ function spotTick(rp){if(!follow||!rp||rec.state!=="running"||!SET.spotCues||!re
     s.said=true;const note=shortNote(s.p.note),label=String(s.p.label||"Spot");
     coach([],(ahead>25?`Coming up in ${Math.round(ahead/10)*10} metres: ${label}.`:`${label}, right here.`)+(note?" "+note:""),null,talk);
     toast("📍 "+label+(note?": "+note:""));break}}
+/* back to the start (like Garmin's Back to Start and Gaia GPS's guide back to the trailhead): one tap shows how far away the
+   start is and which way to head, draws a blue dashed line back to it on the map, and the coach says it every 200 metres closer.
+   Handy for visitors who wander off exploring. Nothing is stored; it uses where this walk began. */
+const COMPASS=["north","north-east","east","south-east","south","south-west","west","north-west"];
+function brgDeg(a,b){const y=Math.sin(rad(b[1]-a[1]))*Math.cos(rad(b[0])),x=Math.cos(rad(a[0]))*Math.sin(rad(b[0]))-Math.sin(rad(a[0]))*Math.cos(rad(b[0]))*Math.cos(rad(b[1]-a[1]));return(Math.atan2(y,x)*180/Math.PI+360)%360}
+function homeStart(){return rec&&rec.pts.length?rec.pts[0]:follow&&follow.pts.length?follow.pts[0]:null}
+function homeInfo(){const st=homeStart(),me=lastFix||(rec&&rec.pts.length?rec.pts[rec.pts.length-1]:null);if(!st||!me)return null;
+  const d=hav(me,st),b=brgDeg(me,st);let head=null;
+  if(rec.state==="running"&&rec.pts.length>2){const last=rec.pts[rec.pts.length-1];for(let i=rec.pts.length-2;i>=0;i--){if(rec.pts[i+1][4])break;if(hav(rec.pts[i],last)>=20){head=brgDeg(rec.pts[i],last);break}}}
+  const rel=head==null?null:((b-head+540)%360)-180;return{d,b,rel,me,st,compass:COMPASS[Math.round(b/45)%8]}}
+function homeWay(h){if(h.rel==null)return"to the "+h.compass;const a=Math.abs(h.rel),s=h.rel>0?"right":"left";
+  return a<25?"straight ahead":a<70?"ahead on your "+s:a<120?"off to your "+s:a<155?"behind you on your "+s:"behind you"}
+const homeDist=d=>d<1000?Math.max(10,Math.round(d/10)*10)+" metres":spokenKm(d);
+function homeOff(quiet){if(!rec)return;rec.home=false;const m=maps.rec;if(m&&rec.homeLine){try{m._over.removeLayer(rec.homeLine)}catch(e){}rec.homeLine=null}
+  $("#back-start").hidden=true;$("#b-home").setAttribute("aria-pressed","false");$("#home-lbl").textContent="Guide me back to the start";if(!quiet)toast("Stopped guiding you back")}
+function homeTick(){const el=$("#back-start");if(!rec||!rec.home){el.hidden=true;return}const h=homeInfo();if(!h){el.hidden=true;return}
+  if(h.d<30){homeOff(true);if(navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}coach([],"You're back at the start. Good stuff.",null,talk);toast("You're back at the start");return}
+  const rot=h.rel==null?h.b:h.rel,dTxt=h.d<1000?Math.round(h.d/10)*10+" m":(h.d/1000).toFixed(1)+" km";el.hidden=false;
+  el.innerHTML=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(${Math.round(rot)}deg)"><path d="M12 20V5M6 11l6-6 6 6"/></svg><span>Start is <b>${dTxt}</b> away, ${esc(homeWay(h))}${h.rel==null?"":` (${h.compass})`}</span>`;
+  const m=maps.rec;if(m&&window.L){if(!rec.homeLine)rec.homeLine=L.polyline([],{color:"#2b7cff",weight:4,dashArray:"6 9",opacity:.95,interactive:false}).addTo(m._over);rec.homeLine.setLatLngs([[h.me[0],h.me[1]],[h.st[0],h.st[1]]])}
+  if(rec.homeSaid==null||h.d<rec.homeSaid-200){let busy=false;try{busy=!!(window.speechSynthesis&&speechSynthesis.speaking)}catch(e){}
+    if(!busy||rec.homeSaid==null){rec.homeSaid=h.d;coach([],`The start is ${homeDist(h.d)} away, ${homeWay(h)}.`+(rec.homeFirst?"":" Follow the blue dashed line."),null,talk);rec.homeFirst=true}}}
+$("#b-home").addEventListener("click",()=>{if(!rec)return;if(rec.home){homeOff();return}
+  if(!homeStart()){toast("Tap GO first, so I know where you started.");return}if(!lastFix&&!rec.pts.length){toast("Waiting for your location");return}
+  const h0=homeInfo();if(h0&&h0.d<30){toast("You're right at the start already");return}
+  audio();rec.home=true;rec.homeSaid=null;rec.homeFirst=false;$("#b-home").setAttribute("aria-pressed","true");$("#home-lbl").textContent="Stop guiding me back";homeTick();
+  const h=homeInfo(),m=maps.rec;if(h&&m&&recView==="map")try{m.fitBounds(L.latLngBounds([[h.me[0],h.me[1]],[h.st[0],h.st[1]]]).pad(.25))}catch(e){}});
 function goPressed(){const first=rec.state==="idle";if(first){rec.acc=0;rec.nextKm=(voice.km||1)*1000;rec.nextMin=(voice.min||5)*60000}
   if(voice.km||voice.min)coach(first?[rndClip("wstart")]:[rndClip("wresume")],first?(follow?"Off you go on "+follow.name+". Have a crack!":"Walk started. Have a crack!"):"Back on the move.",null,talk);rec.segStart=now();rec.newSeg=true;setState("running");
   stayAwake(true);
