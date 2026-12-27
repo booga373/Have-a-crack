@@ -1,6 +1,6 @@
 {
  "date": "2026-12-27",
- "status": "pending",
+ "status": "declined",
  "items": [
   {
    "n": 1,
@@ -19,5 +19,7 @@
    "commit": "48e754ac8b971af3dc880a845f9f0c5de7841869"
   }
  ],
- "handledReplies": []
+ "handledReplies": [
+  "1a2b429ec152e135"
+ ]
 }
